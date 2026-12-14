@@ -12,6 +12,7 @@ from typing import get_args, get_origin, get_type_hints
 from vsm.chart.bar import Bar
 from vsm.chart.box import Box
 from vsm.chart.line import Line
+from vsm.chart.phase_timeline import PhaseTimeline
 from vsm.chart.table import Table
 from vsm.clock import ClockCalibration, ClockSample, TargetClock, TimeOrigin
 from vsm.models import ActionId, DeviceId, LogMetadata, TargetInfo
@@ -31,6 +32,7 @@ _CLASSES = {
         LogMetadata,
         TargetInfo,
         Line,
+        PhaseTimeline,
         Bar,
         Box,
         Table,

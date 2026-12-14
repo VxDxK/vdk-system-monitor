@@ -54,3 +54,7 @@ img{display:block;width:100%;height:auto}
 }
 
 h1,nav a{overflow-wrap:anywhere}nav a{max-width:100%}.legend button span:not(.swatch){min-width:0}
+.phase-timeline{grid-column:1 / -1}
+.phase-timeline .plot{height:132px}
+.phase-timeline .legend:empty{display:none}
+.phase-timeline img{max-width:1000px}

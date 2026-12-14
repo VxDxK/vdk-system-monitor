@@ -18,6 +18,7 @@ from plotly.offline import get_plotlyjs
 from vsm.chart._timezone import timezone_label
 from vsm.chart.chart import Chart
 from vsm.chart.line import Line
+from vsm.chart.phase_timeline import PhaseTimeline
 from vsm.chart.table import Table
 from vsm.processing import Dataset
 
@@ -74,7 +75,7 @@ def _image(
 ) -> bytes:
     figure = (
         chart.as_matplotlib(frame, timezone=timezone)
-        if isinstance(chart, Line)
+        if isinstance(chart, (Line, PhaseTimeline))
         else chart.as_matplotlib(frame)
     )
     try:
@@ -161,7 +162,8 @@ def _card(
     chart: Chart, data: Dataset, number: int, backend: Backend, timezone: Timezone = UTC
 ) -> str:
     heading = getattr(chart, "title", "") or chart.label
-    parts = [f"<article class='chart'><h3>{escape(heading)}</h3>"]
+    card_class = "chart phase-timeline" if isinstance(chart, PhaseTimeline) else "chart"
+    parts = [f"<article class='{card_class}'><h3>{escape(heading)}</h3>"]
     if data.frame.empty:
         parts.append("<p class='empty'>No measurement data available.</p>")
     elif isinstance(chart, Table):
@@ -169,7 +171,7 @@ def _card(
     elif backend is Backend.PLOTLY:
         figure = (
             chart.as_plotly(data.frame, timezone=timezone)
-            if isinstance(chart, Line)
+            if isinstance(chart, (Line, PhaseTimeline))
             else chart.as_plotly(data.frame)
         )
         if not figure.data:
