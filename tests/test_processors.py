@@ -15,6 +15,7 @@ from vsm.processor.registry import PROCESSORS, FileProcessor
 FILES = {
     "battery_level": ("/sys/battery/capacity", "55\n"),
     "cpu_freq": ("/sys/cpu/cpufreq/scaling_cur_freq", "2000000\n"),
+    "cpu_throttle": ("/sys/devices/system/cpu/cpu0/thermal_throttle/core_throttle_count", "55\n"),
     "ddr_freq": ("/sys/ddr/cur_freq", "800000000\n"),
     "gpu_freq": ("/sys/gpu/cur_freq", "400000000\n"),
     "npu_freq": ("/sys/npu/cur_freq", "300000000\n"),
@@ -106,8 +107,8 @@ class ProcessorTests(unittest.TestCase):
             "tags": tags or {},
         }
 
-    def test_all_32_processor_entrypoints(self):
-        self.assertEqual(len(PROCESSORS), 32)
+    def test_all_registered_processor_entrypoints(self):
+        self.assertEqual(len(PROCESSORS), 33)
         for name, processor in PROCESSORS.items():
             with self.subTest(processor=name):
                 if name in FILES:

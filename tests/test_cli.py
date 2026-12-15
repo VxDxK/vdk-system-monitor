@@ -93,8 +93,8 @@ for module in ("vsm.action.registry", "vsm.processor.registry", "pandas", "async
             for path in (Path(__file__).resolve().parents[1] / "binary-utils/src/bin").glob("*.rs")
         }
         self.assertEqual({entry.name for entry in entries("binaries")}, native_names)
-        self.assertEqual(len(ACTION_TYPES), 50)
-        self.assertEqual(len(PROCESSORS), 32)
+        self.assertEqual(len(ACTION_TYPES), 52)
+        self.assertEqual(len(PROCESSORS), 33)
 
     def test_all_builtins_have_source_descriptions_and_examples(self):
         for category in ("actions", "processors", "connections", "binaries"):

@@ -15,6 +15,7 @@ from vsm._dataset_metadata import decode, encode, matches
 from vsm.chart.bar import Bar
 from vsm.chart.box import Box
 from vsm.chart.line import Line
+from vsm.chart.phase_timeline import PhaseTimeline
 from vsm.chart.table import Table
 from vsm.processing import Column, Dataset, Provenance
 
@@ -238,7 +239,7 @@ def _load(path: Path, payload: object) -> Dataset:
         "group_label": str,
         "data_label": str,
         "columns": tuple[Column, ...],
-        "charts": tuple[Line | Bar | Box | Table, ...],
+        "charts": tuple[Line | Bar | Box | Table | PhaseTimeline, ...],
         "warnings": tuple[str, ...],
         "provenance": Provenance | None,
     }
@@ -249,6 +250,8 @@ def _load(path: Path, payload: object) -> Dataset:
     for chart in result.charts:
         if isinstance(chart, Table):
             chart.select(frame)
+        elif isinstance(chart, PhaseTimeline):
+            chart.validate_frame(frame)
         else:
             # Validate axes, filters and grouping even for empty datasets.
             next(chart.series(frame), None)

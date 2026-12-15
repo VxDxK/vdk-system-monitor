@@ -216,6 +216,14 @@ imports accept explicit identities and otherwise record `unknown`/`imported`.
 `pyproject.toml`, with no format revision tag. APIs and stored formats follow the
 rolling release policy.
 
+Run phases are explicit controller-side intervals. Call `run.set_phase(name)`
+to begin a phase and save the previous phase on the stack, `run.restore_phase()`
+to resume that phase, or `run.clear_phase()` to end tracking and empty the stack.
+The run closes any active phase on exit. Closed intervals are available as
+`run.phase_intervals`, including after exit, with monotonic durations mapped
+onto controller UTC. Pass the intervals to `vsm.output.phases.phase_dataset`
+for CSV export and the phase timeline.
+
 Public connect/open/launch/use methods are ordinary methods with explicit async
 context-manager return types; private generators implement their lifecycle.
 Collectors own their lifecycle explicitly, with only small readiness, log, and

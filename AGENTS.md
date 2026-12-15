@@ -116,7 +116,7 @@ There are no root-level convenience exports or eager measurement imports.
 `FileProcessor(name)` and `ExternalProcessor(name)` are supported factories
 selecting concrete classes. New direct Python usage should prefer those classes.
 
-Currently there are 50 action registrations and 32 processor registrations;
+Currently there are 52 action registrations and 33 processor registrations;
 recheck registries after changes. Settings/discovery may return typed values,
 profilers may retain raw artifacts, and one processor may emit several datasets.
 Do not impose a one-to-one action/processor relationship.

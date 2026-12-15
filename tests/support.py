@@ -106,6 +106,11 @@ class FakeConnection(BaseConnection):
             "/sys/kernel/tracing/events/sched/sched_switch/enable": b"0",
             "/proc/net/tcp": b"header\n0: 0100007F:1451 00000000:0000 0A\n",
             "/proc/net/tcp6": b"header\n",
+            "/sys/class/thermal/thermal_zone0": b"",
+            "/sys/class/thermal/thermal_zone0/temp": b"42000\n",
+            "/sys/class/thermal/thermal_zone0/type": b"x86_pkg_temp\n",
+            "/sys/class/hwmon/hwmon0": b"",
+            "/sys/class/hwmon/hwmon0/fan1_input": b"1200\n",
         }
         from dataclasses import MISSING, fields
 

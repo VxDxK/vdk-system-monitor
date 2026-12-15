@@ -4,7 +4,7 @@ Typed asynchronous experiments across Linux devices, with six small Rust tools.
 Python runs on the controller only; targets receive compatible native artifacts
 and do not need Python or psutil. Initial target: Linux x86-64.
 
-The package implements 50 action classes and 32 processing entry points. Their
+The package implements 52 action classes and 33 processing entry points. Their
 availability depends on target files, permissions, hardware, and installed tools.
 See [capabilities](docs/capabilities.md), [architecture](docs/architecture.md),
 and [native contracts](docs/native-contracts.md).
@@ -213,6 +213,34 @@ network packets. Both examples use strict `Params()`; unavailable CPU-frequency
 sources and unexpected read failures remain errors. CSV and HTML sections retain
 host/client/server labels. The examples call `export_charts` directly and do not
 load datasets from disk or provide a render-only mode.
+
+### CPU thermal throttling
+
+```bash
+uv run python examples/cpu_throttling.py --duration 60
+uv run python examples/cpu_throttling.py --duration 60 --jobs 4
+uv run python examples/cpu_throttling.py --ssh-host linux-host --ssh-user monitor \
+  --ssh-key ~/.ssh/id_rsa --duration 60 --baseline 15 --cooldown 20
+```
+
+Install `stress-ng` on the selected Linux target and build the native vsm
+artifacts on the controller. `--jobs 0` (the default) uses one CPU worker per
+logical CPU allowed by the workload's launch affinity. A positive `--jobs`
+value sets the worker count explicitly. The example samples utilization and, where
+available, CPU scaling frequency, thermal-zone and CPU hwmon temperatures,
+thermal throttle counters, and fan speeds in RPM. `--baseline` and `--cooldown`
+default to 10 seconds each. Pass zero to skip either phase.
+SSH keeps normal host-key verification and supports `--ssh-password` for a
+password prompt.
+
+Open `runs/cpu-throttling-*/charts.html`. The top timeline shows the phases on
+the controller's clock with durations and timestamps on hover.
+A positive increase in a core or package counter indicates a thermal event
+registered by the Intel driver. Package counters repeat the same package events
+across CPUs, so read the series individually. Zero increase means the available
+counters recorded no events during the sampled interval. If the interface is
+absent, the throttling status remains unknown. Changes in CPU scaling frequency
+alone are insufficient to establish a thermal cause.
 
 Examples and tests use the standard asyncio event loop. Environments that deny
 asyncio wakeup-socket writes may prevent asynchronous operations from completing.

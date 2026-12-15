@@ -11,6 +11,7 @@ from vsm.action.collect_for import CollectFor
 from vsm.action.copy_file import CopyFile
 from vsm.action.cpu_freq import CpuFreq
 from vsm.action.cpu_freq_governor import CpuFreqGovernor
+from vsm.action.fans import Fans
 from vsm.action.fio import Fio
 from vsm.action.ftrace import Ftrace
 from vsm.action.iperf import Iperf
@@ -32,10 +33,12 @@ from vsm.action.sleep import Sleep
 from vsm.action.smaps import Smaps
 from vsm.action.socket_buffer_limit import SocketBufferLimit
 from vsm.action.strace import Strace
+from vsm.action.stress_ng import StressNg
+from vsm.action.temperature import Temperature
 from vsm.action.traffic_generator import TrafficGenerator
 from vsm.action.wifi_conn_info import WifiConnInfo
 from vsm.models import (
-    CapabilityUnavailable,
+    CollectionSourcesUnavailable,
     DeviceId,
     Exec,
     OwnershipError,
@@ -57,7 +60,7 @@ class ActionTests(unittest.IsolatedAsyncioTestCase):
     def context(self):
         return TestContext(self.conn, self.temp.name)
 
-    async def test_all_50_action_implementations(self):
+    async def test_all_registered_action_implementations(self):
         ctx = self.context()
         processes = await ScanProcesses().run(ctx)
         source = Path(self.temp.name) / "source"
@@ -87,10 +90,11 @@ class ActionTests(unittest.IsolatedAsyncioTestCase):
             "smaps": Smaps(processes=processes),
             "socket_buffer_limit": SocketBufferLimit(bytes=12345),
             "strace": Strace(args=("-p", "123")),
+            "stress_ng": StressNg(args=("--cpu", "2", "--timeout", "1s")),
             "traffic_generator": TrafficGenerator(address=Endpoint.parse("127.0.0.1:12345")),
             "wifi_conn_info": WifiConnInfo(interface="wlan0", interval=10),
         }
-        self.assertEqual(len(ACTION_TYPES), 50)
+        self.assertEqual(len(ACTION_TYPES), 52)
         for name, implementation in ACTION_TYPES.items():
             with self.subTest(action=name):
                 action = factories.get(name)
@@ -148,8 +152,65 @@ class ActionTests(unittest.IsolatedAsyncioTestCase):
                 "/sys/devices/system/cpu/cpu12/cpufreq/scaling_cur_freq",
             ),
         )
-        with self.assertRaises(CapabilityUnavailable):
+        with self.assertRaises(CollectionSourcesUnavailable):
             await CpuFreq(paths=("/missing/*/frequency",)).arguments(self.context())
+
+    async def test_temperature_and_fans_discover_existing_sources(self):
+        thermal = "/sys/class/thermal/thermal_zone0"
+        hwmon = "/sys/class/hwmon"
+        self.conn.files.update(
+            {
+                f"{hwmon}/hwmon1": b"",
+                f"{hwmon}/hwmon1/name": b"coretemp\n",
+                f"{hwmon}/hwmon1/temp1_input": b"50000\n",
+                f"{hwmon}/hwmon2": b"",
+                f"{hwmon}/hwmon2/name": b"k10temp\n",
+                f"{hwmon}/hwmon2/temp2_input": b"45000\n",
+                f"{hwmon}/hwmon3": b"",
+                f"{hwmon}/hwmon3/name": b"nvme\n",
+                f"{hwmon}/hwmon3/temp1_input": b"40000\n",
+            }
+        )
+        self.assertEqual(
+            await Temperature().arguments(self.context()),
+            (
+                "--path",
+                f"{thermal}/temp",
+                "--path",
+                f"{hwmon}/hwmon1/temp1_input",
+                "--path",
+                f"{hwmon}/hwmon2/temp2_input",
+                "--path",
+                f"{thermal}/type",
+            ),
+        )
+        self.assertEqual(
+            await Fans().arguments(self.context()), ("--path", f"{hwmon}/hwmon0/fan1_input")
+        )
+        explicit = Temperature(paths=(f"{hwmon}/hwmon3/temp1_input",))
+        self.assertEqual(
+            await explicit.arguments(self.context()), ("--path", f"{hwmon}/hwmon3/temp1_input")
+        )
+        explicit_fans = Fans(
+            paths=(f"{hwmon}/hwmon*/fan*_input", f"{hwmon}/hwmon0/fan1_input", "/missing")
+        )
+        self.assertEqual(
+            await explicit_fans.arguments(self.context()), ("--path", f"{hwmon}/hwmon0/fan1_input")
+        )
+
+    async def test_missing_sensor_sources_are_distinct_from_read_errors(self):
+        hwmon = "/sys/class/hwmon/hwmon0"
+        del self.conn.files[f"{hwmon}/fan1_input"]
+        del self.conn.files["/sys/class/thermal/thermal_zone0/temp"]
+        for action in (Temperature(), Fans()):
+            with self.subTest(action=action), self.assertRaises(CollectionSourcesUnavailable):
+                await action.arguments(self.context())
+        self.conn.files[f"{hwmon}/temp1_input"] = b"42000\n"
+        with (
+            patch.object(self.conn, "read_bytes", side_effect=PermissionError),
+            self.assertRaises(PermissionError),
+        ):
+            await Temperature().arguments(self.context())
 
     async def test_foreign_processes(self):
         selected = ProcessSet(

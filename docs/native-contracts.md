@@ -119,6 +119,12 @@ never establish counter identity. Socket sample boundaries establish observed
 membership. Unknown membership in an incomplete final snapshot is not used as evidence
 of disappearance.
 
+`cpu_throttle` uses the existing `rfpoll` file events for
+`core_throttle_count` and `package_throttle_count`. Each file contains a
+cumulative unsigned 64-bit event count. The processor retains counts by path
+and computes differences between consecutive available readings in the same
+observation epoch. A decrease starts a fresh baseline with a missing difference.
+
 The CpuTimeInState JSON snapshot log retains `before`, partial `after`, and a
 `read_errors` array when final reads fail, with `LogRef.complete=False`.
 Successful captures retain both snapshots. The processor remains strict about

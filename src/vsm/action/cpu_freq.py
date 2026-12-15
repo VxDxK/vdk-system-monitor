@@ -5,7 +5,7 @@ from typing import ClassVar
 
 from vsm.action.action import ActionContext
 from vsm.action.poll_files import PollFiles
-from vsm.models import CapabilityUnavailable
+from vsm.models import CollectionSourcesUnavailable
 from vsm.util.records import FileRecord
 
 
@@ -23,5 +23,5 @@ class CpuFreq(PollFiles[FileRecord]):
             [path for pattern in self.paths for path in await ctx.connection.glob(pattern)]
         )
         if not paths:
-            raise CapabilityUnavailable("no matching CPU frequency sources")
+            raise CollectionSourcesUnavailable("no matching CPU frequency sources")
         return tuple(arg for path in paths for arg in ("--path", str(path)))

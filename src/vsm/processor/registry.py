@@ -2,6 +2,7 @@ from vsm.processor._file import NativeFileProcessor
 from vsm.processor._text import TextProcessor
 from vsm.processor.battery_level import BatteryLevelProcessor
 from vsm.processor.cpu_freq import CpuFreqProcessor
+from vsm.processor.cpu_throttle import CpuThrottleProcessor
 from vsm.processor.cpu_time_in_state import CpuTimeInStateProcessor
 from vsm.processor.ddr_freq import DdrFreqProcessor
 from vsm.processor.disk_io import DiskIoProcessor
@@ -36,6 +37,7 @@ from vsm.processor.wifi_conn_info import WifiConnInfoProcessor
 FILE_NAMES = (
     "battery_level",
     "cpu_freq",
+    "cpu_throttle",
     "ddr_freq",
     "frame_count",
     "gpu_freq",
@@ -57,6 +59,7 @@ FILE_NAMES = (
 FILE_PROCESSORS = {
     "battery_level": BatteryLevelProcessor,
     "cpu_freq": CpuFreqProcessor,
+    "cpu_throttle": CpuThrottleProcessor,
     "ddr_freq": DdrFreqProcessor,
     "frame_count": FrameCountProcessor,
     "gpu_freq": GpuFreqProcessor,
@@ -101,6 +104,7 @@ def ExternalProcessor(name: str) -> TextProcessor:
 PROCESSORS: dict[str, object] = {
     "battery_level": BatteryLevelProcessor(),
     "cpu_freq": CpuFreqProcessor(),
+    "cpu_throttle": CpuThrottleProcessor(),
     "ddr_freq": DdrFreqProcessor(),
     "frame_count": FrameCountProcessor(),
     "gpu_freq": GpuFreqProcessor(),

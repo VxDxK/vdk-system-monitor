@@ -32,6 +32,7 @@ privileged, and hardware behavior needs its corresponding integration environmen
 | `copy_file` | `CopyFile` | `do` | `time` | `source` (required), `destination` (required) |
 | `cpu_freq` | `CpuFreq` | `use` | `cpu_freq` | `paths`, `interval`, `duration` |
 | `cpu_freq_governor` | `CpuFreqGovernor` | `use` | `—` | `governor` (required), `paths` |
+| `cpu_throttle` | `CpuThrottle` | `use` | `cpu_throttle` | `paths`, `interval`, `duration` |
 | `cpu_time_in_state` | `CpuTimeInState` | `use` | `cpu_time_in_state` | `paths` |
 | `ddr_freq` | `DdrFreq` | `use` | `ddr_freq` | `paths`, `interval`, `duration` |
 | `dmesg` | `Dmesg` | `do` / `use` | `—` | `args` |
@@ -58,6 +59,7 @@ privileged, and hardware behavior needs its corresponding integration environmen
 | `socket_stat` | `SocketStat` | `use` | `socket_stat` | `interval`, `duration` |
 | `ss` | `Ss` | `use` | `ss` | `argv`, `interval` |
 | `strace` | `Strace` | `do` / `use` | `—` | `args` |
+| `stress_ng` | `StressNg` | `do` | `—` | `args` (required) |
 | `tcpdump` | `Tcpdump` | `do` / `use` | `—` | `args` |
 | `temperature` | `Temperature` | `use` | `temperature` | `paths`, `interval`, `duration` |
 | `top` | `Top` | `do` / `use` | `top` | `args` |
@@ -100,7 +102,7 @@ successful exit are still required. `capture.wait()` does not finalize the log;
 scope exit does, retaining incomplete status when the clean end marker is missing.
 Unexpected completion without a configured duration remains an error.
 
-There are 50 action and 32 processor registrations. The controller-side `manual`
+There are 52 action and 33 processor registrations. The controller-side `manual`
 action provides an interactive Enter-to-continue pause.
 
 Native actions use the repository artifact bundle automatically through Run; an explicit
@@ -217,6 +219,26 @@ processing finalized logs, as demonstrated in `examples/manual.py`.
 `CpuFreq` resolves complete source paths through the connection before launching
 the sampler. This excludes nonexistent suffixes below `/sys/devices/system/cpu/cpufreq`
 and `cpuidle`; genuine read failures remain explicit and processing stays strict.
+
+`CpuThrottle` uses the Intel core and package thermal throttle counters when
+exposed by Linux. Its processor reports cumulative counts and per-sample
+increases in events, grouped by source path. Package events appear in multiple
+CPU paths and should be read per series.
+
+`Temperature()` discovers Linux thermal zones and `coretemp` and `k10temp`
+hwmon temperature inputs. `Fans()` discovers hwmon fan inputs and reports
+speeds in RPM. Both resolve sensor files through the target connection,
+including the sysfs class symlinks on SSH targets. Supply nonempty `paths`
+to select sources explicitly. `Temperature`, `Fans`, `CpuFreq`, and
+`CpuThrottle` raise `CollectionSourcesUnavailable`, a subclass of
+`CapabilityUnavailable`, when no matching sources exist.
+
+`StressNg(args=...)` passes argv to the installed target executable, waits for
+completion, and returns `Completed` with paths to the captured output streams.
+Choose the stressor, worker count, and timeout in the supplied arguments.
+`vsm.util.cpu.online_cpu_count(connection)` counts the target kernel's online
+logical CPUs. `available_cpu_count(connection)` counts logical CPUs allowed
+by the affinity of a launched target command, including inherited cpuset limits.
 
 Process discovery, startup validation, and Host/SSH public launches require
 `targetctl`. Discovery skips confirmed disappearance and propagates permission,

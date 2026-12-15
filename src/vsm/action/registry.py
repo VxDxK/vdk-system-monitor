@@ -2,6 +2,7 @@ from vsm.action.battery_level import BatteryLevel
 from vsm.action.copy_file import CopyFile
 from vsm.action.cpu_freq import CpuFreq
 from vsm.action.cpu_freq_governor import CpuFreqGovernor
+from vsm.action.cpu_throttle import CpuThrottle
 from vsm.action.cpu_time_in_state import CpuTimeInState
 from vsm.action.ddr_freq import DdrFreq
 from vsm.action.disk_io import DiskIo
@@ -41,6 +42,7 @@ from vsm.action.socket_buffer_limit import SocketBufferLimit
 from vsm.action.socket_stat import SocketStat
 from vsm.action.ss import Ss
 from vsm.action.strace import Strace
+from vsm.action.stress_ng import StressNg
 from vsm.action.swap import Swap
 from vsm.action.tcpdump import Tcpdump
 from vsm.action.temperature import Temperature
@@ -62,6 +64,7 @@ ACTION_TYPES: dict[str, type[object]] = {
     "copy_file": CopyFile,
     "cpu_freq": CpuFreq,
     "cpu_freq_governor": CpuFreqGovernor,
+    "cpu_throttle": CpuThrottle,
     "cpu_time_in_state": CpuTimeInState,
     "ddr_freq": DdrFreq,
     "dmesg": Dmesg,
@@ -88,6 +91,7 @@ ACTION_TYPES: dict[str, type[object]] = {
     "socket_stat": SocketStat,
     "ss": Ss,
     "strace": Strace,
+    "stress_ng": StressNg,
     "tcpdump": Tcpdump,
     "temperature": Temperature,
     "top": Top,

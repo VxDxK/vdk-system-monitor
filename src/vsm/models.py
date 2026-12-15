@@ -215,6 +215,10 @@ class CapabilityUnavailable(MonitorError):
     pass
 
 
+class CollectionSourcesUnavailable(CapabilityUnavailable):
+    """A collector found no matching measurement sources on its target."""
+
+
 class OwnershipError(MonitorError):
     pass
 
