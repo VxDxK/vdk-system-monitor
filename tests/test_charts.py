@@ -97,6 +97,21 @@ class ChartTests(unittest.TestCase):
         data.to_csv(self.root / "cpu.csv")
         self.assertEqual(Dataset.from_csv(self.root / "cpu.csv").charts, (chart,))
 
+    def test_integer_step_follows_displayed_range(self):
+        chart = Line(label="Events", y=("count",), integer_y=True)
+        for values, expected in (
+            ([], 1),
+            ([None], 1),
+            ([0, 0], 1),
+            ([0, 3], 1),
+            ([0, 40], 5),
+            ([0, 1000], 100),
+        ):
+            with self.subTest(values=values):
+                frame = pd.DataFrame({"time": range(len(values)), "count": values})
+                self.assertEqual(chart.as_plotly(frame).layout.yaxis.dtick, expected)
+        self.assertEqual(replace(chart, y_range=(0, 40)).as_plotly(frame).layout.yaxis.dtick, 5)
+
     def test_singleton_grid_spans_columns_with_separate_additional_group(self):
         data = replace(self.data, charts=(self.chart, replace(self.chart, additional=True)))
         path = self.root / "single.html"

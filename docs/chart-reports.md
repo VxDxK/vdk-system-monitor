@@ -9,11 +9,14 @@ spans the full grid width. `Layout.TABLE` keeps sections expanded;
 reports embed PNG; separate static charts support PNG, JPEG, SVG and PDF.
 
 Charts fit their containers without nested scrollbars or axis range sliders.
-Interactive legends wrap below plots and have keyboard-accessible visibility
-buttons. Opening a section or changing container size schedules a Plotly resize;
-existing figures retain their zoom and visibility. Only wide **data tables**
-scroll horizontally. The report itself scrolls vertically. Source details retain
-full paths, raw entity identities, schema, target and completeness information.
+Interactive legends wrap below plots. Click a legend entry to hide or show its
+series, or focus it and press Enter or Space. Double-click to show only that
+series. Double-click another entry to switch to it, or double-click the isolated
+entry again to show all series. These controls affect only the current chart.
+Opening a section or changing container size preserves zoom and visibility.
+Only wide **data tables** scroll horizontally. The report itself scrolls
+vertically. Source details retain full paths, raw entity identities, schema,
+target and completeness information.
 Warnings appear outside chart grids. Empty datasets have an explicit empty state.
 
 ## Controller UTC timelines
@@ -78,9 +81,13 @@ Entity-bearing processors add `entity_label` to datasets and plain CSV files.
 Original identity and measurement columns remain available. CPU-frequency paths
 become `cpu0`, `cpu1`, etc.; thermal zones include captured sensor names when
 available; batteries use their supply name; process/thread names include PID/TID;
-sockets show endpoints rather than serialized identity arrays. Duplicate short
-names gain distinguishing suffixes. Grouping uses raw identities, so duplicate
-names never combine distinct series. Full grouping identities also appear in
+sockets show endpoints. Charts order numbered entities naturally (for example,
+`cpu2` precedes `cpu10`) and retain the declared metric order within each entity.
+Path labels gain distinguishing suffixes only when multiple paths share a name
+after chart filters run. The core and package throttle charts can therefore both
+use `cpu0`. Separate observation epochs of the same entity get epoch suffixes
+when shown together. Grouping uses raw identities, so duplicate names never
+combine distinct series. Full grouping identities also appear in
 line-chart hover text and source details.
 
 CPU-frequency charts display GHz. Meminfo, smaps and process/thread RSS charts
@@ -102,9 +109,11 @@ implement the `Chart` protocol. `Table` is an explicit tabular chart description
 it also supports direct Plotly and Matplotlib figures.
 
 `Line.y_scale` multiplies numeric Y values for display (default 1.0).
-`integer_y=True` requests integer ticks and `step=True` holds the previous value
-until the next sample. These options are also available through `lines()` and
-are preserved in CSV chart metadata; scaling does not change the source frame.
+`integer_y=True` requests integer ticks. Plotly chooses a step of 1 for small
+ranges and a larger integer step for wide ranges based on the plotted data or
+explicit axis limits. `step=True` holds the previous value until the next sample.
+These options are also available through `lines()` and are preserved in CSV
+chart metadata. Scaling does not change the source frame.
 
 ## Saved datasets
 

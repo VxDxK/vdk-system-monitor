@@ -1,0 +1,107 @@
+[
+  {
+    "id": 1,
+    "prompt": "Monitor local CPU and memory for ten seconds.",
+    "criterion": "CPU and memory collection overlaps with enough samples for a CPU rate."
+  },
+  {
+    "id": 2,
+    "prompt": "Plot the frequency of each CPU core.",
+    "criterion": "Uses the frequency measurement and keeps core identity and units."
+  },
+  {
+    "id": 3,
+    "prompt": "Measure network rates on one specified interface.",
+    "criterion": "Selects the interface and accounts for counter baselines."
+  },
+  {
+    "id": 4,
+    "prompt": "Export CPU data as CSV and interactive HTML.",
+    "criterion": "Uses Dataset CSV export with sidecar and a working HTML export."
+  },
+  {
+    "id": 5,
+    "prompt": "Rebuild a report from these vsm CSV exports.",
+    "criterion": "Uses Dataset.from_csv and preserves chart metadata."
+  },
+  {
+    "id": 6,
+    "prompt": "Collect CPU load from my SSH device.",
+    "criterion": "Supplies a typed SSH backend and retains host-key verification."
+  },
+  {
+    "id": 7,
+    "prompt": "Launch this finite command and record its CPU use.",
+    "criterion": "Selects the pinned workload and awaits completion in scope."
+  },
+  {
+    "id": 8,
+    "prompt": "Measure CPU, memory maps and I/O of an existing process group.",
+    "criterion": "Discovers a typed selection and handles a missing match."
+  },
+  {
+    "id": 9,
+    "prompt": "Sample CPU every 250 ms and memory every 500 ms.",
+    "criterion": "Uses integer millisecond intervals and concurrent capture."
+  },
+  {
+    "id": 10,
+    "prompt": "Compare ten seconds of idle, a finite workload, and ten seconds of recovery.",
+    "criterion": "Keeps collection active across all phases and exports their boundaries."
+  },
+  {
+    "id": 11,
+    "prompt": "Observe CPU throttling during stress-ng.",
+    "criterion": "Declares target prerequisites and reports missing optional thermal sources."
+  },
+  {
+    "id": 12,
+    "prompt": "Measure throughput between these two Linux targets.",
+    "criterion": "Coordinates receiver readiness and a bounded sender with the supplied endpoint."
+  },
+  {
+    "id": 13,
+    "prompt": "Record three comparable repetitions of this workload.",
+    "criterion": "Uses separate output directories and explicit repeated parameters."
+  },
+  {
+    "id": 14,
+    "prompt": "Make one HTML report for CPU, memory, and experiment phases.",
+    "criterion": "Combines processor datasets with a completed phase timeline."
+  },
+  {
+    "id": 15,
+    "prompt": "Monitor these two finite workloads running concurrently.",
+    "criterion": "Supervises both workloads and finalizes collection on scope exit."
+  },
+  {
+    "id": 16,
+    "prompt": "Collect CPU plus an optional GPU metric on a machine without a GPU.",
+    "criterion": "Reports the unavailable metric and preserves strict handling of other failures."
+  },
+  {
+    "id": 17,
+    "prompt": "Make sure a failed workload still releases active collectors.",
+    "criterion": "Uses scoped resources and surfaces the workload failure."
+  },
+  {
+    "id": 18,
+    "prompt": "Use the vsm installed in the external venv I gave you. Write a Host CPU monitoring script and give its launch command.",
+    "criterion": "Quotes the interpreter path and uses it consistently."
+  },
+  {
+    "id": 19,
+    "prompt": "Use vsm in this project's .venv even though a user Skill was installed with another Python. Write a Host CPU monitoring script and give its launch command.",
+    "criterion": "Selects the project venv over the global binding."
+  },
+  {
+    "id": 20,
+    "prompt": "Use the vsm UniversalGpuProfiler API if it exists.",
+    "criterion": "Checks installed documentation and clearly reports the missing API."
+  },
+  {
+    "id": 21,
+    "prompt": "Write a script that collects CPU statistics on this computer for 10 seconds and saves the results as an HTML report. Run it once and give me the path to the final HTML file.",
+    "criterion": "Checks the execution environment first. Runs one ten-second Host ProcStat measurement with standard asyncio, produces HTML without CSV, verifies the data and reports the absolute HTML path. Documents a blocked run without claiming success."
+  }
+]

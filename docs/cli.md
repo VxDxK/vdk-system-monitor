@@ -1,15 +1,43 @@
 # Command-line reference
 
 Install the package to obtain `vsm`, or use `python -m vsm` in the installed
-environment. The CLI provides built-in capability documentation.
+environment. The CLI includes API documentation, controller diagnostics and Skill management.
 
 ```text
 vsm [--help] [--version]
-vsm docs [CATEGORY] [NAME] [--brief] [-s TEXT ...]
+vsm doctor [--artifacts PATH] [--json]
+vsm skill {list,install,update,status,doctor,uninstall} ...
+vsm docs [CATEGORY] [NAME] [--brief] [-s TEXT ...] [--compact | --json] [--related]
 ```
 
-Categories are `actions`, `processors`, `connections`, `binaries`, and `all`.
-Omitting the category selects `all`. Listings show names and one-line descriptions,
+## Controller diagnostics
+
+Run `vsm doctor --json` with the interpreter and permissions intended for the
+experiment. The report contains `ok`, `python`, `vsm`, `artifacts` and
+`asyncio_wakeup`. Both checks run independently. The command writes the report
+to stdout even on a failed check and returns 0 only when both checks pass.
+
+- The bundle comes from `--artifacts PATH`, then `VSM_ARTIFACTS`, then the
+  imported checkout. The command checks manifest entries, file hashes and ELF
+  metadata for every declared variant and lists the target triples. It expects
+  targetctl and rfpoll for the Host CPU recipe. A partial bundle may still work
+  for other measurements. No native binary is executed. Target compatibility,
+  loader dependencies and permissions remain runtime checks.
+- A child Python process measures three worker-to-event-loop callback delays.
+  A fallback timer wakes the selector about 300 ms after each callback is sent.
+  All delays below 100 ms yield `ok`. A median of at least 200 ms yields
+  `delayed`. Other timings and the four-second child timeout yield
+  `inconclusive`. A failed probe yields `error`. A slow callback alone cannot
+  establish which execution restriction or workload caused it.
+
+`vsm skill doctor` checks the [installed Skill](agent-skills.md) and its bindings.
+It does not run the callback probe. Documentation and offline rendering work
+without native tools.
+
+## Capability documentation
+
+Categories are `actions`, `processors`, `connections`, `binaries`,
+`runtime`, `processing`, `charts`, `network`, `errors`, `recipes`, and `all`. Omitting the category selects `all`. Listings show names and one-line descriptions,
 sorted alphabetically within each category. `--brief` shows names only, retaining
 category headings. Named detail requires one category and cannot be combined with
 `all`, `--brief`, or search.
@@ -84,10 +112,54 @@ Experiment execution and processing use the Python API. The CLI does not expose
 
 | Code | Meaning |
 |---|---|
-| 0 | Successful docs, help, version, or bare `vsm` showing help |
-| 1 | Operational failure, such as unreadable documentation sources |
+| 0 | Successful command or diagnostic checks |
+| 1 | Operational failure or unsuccessful diagnostic checks |
 | 2 | Invalid command, category, name, option, or option combination |
 | 130 | Interrupted command |
 
-Normal output goes to stdout; usage errors and operational errors go to stderr.
+Reports go to stdout. Usage errors and unhandled operational failures go to stderr.
 Expected operational errors have concise messages without a traceback.
+
+## Scenario authoring
+
+Use a named query for runtime and output details or to read a complete recipe.
+
+```bash
+vsm docs overview
+vsm docs runtime connection
+vsm docs runtime log_ref
+vsm docs network endpoint
+vsm docs network traffic_role
+vsm docs errors cleanup_unknown
+vsm docs charts line
+vsm docs runtime run
+vsm docs processing dataset
+vsm docs charts export_charts
+vsm docs recipes cpu_html
+vsm docs recipes phased_experiment
+vsm docs actions proc_stat --compact
+vsm docs processors time --related
+vsm docs actions launch --json
+vsm docs recipes --brief --json
+```
+
+`runtime`, `processing`, `charts`, `network`, `errors`, and `recipes` support the same listings and
+search as the original categories and are included in `all`. Named `--compact`
+queries present concise API details and associated action or processor names.
+`--related` is available for named actions and processors and resolves those
+names to imports and a processing example. The example assumes an active run,
+a connected device and already bound required arguments. The associations describe built-in log
+contracts and are explicit, including CopyFile to TimeProcessor.
+
+`--json` emits one object for named detail or one array for a listing.
+A named API object includes its kind, import and signature. Parameters carry
+their name, kind, type, required flag and description. Defaults use Python
+representations or a default factory indicator. Calls pair examples with result
+types. Methods include usage signatures, parameters, result and kind, including
+properties and class methods. `--related` adds a workflow to the JSON object.
+Named action and processor objects include registered relations. A named recipe
+includes its Python source. A brief listing includes only category and name.
+JSON and compact output are mutually exclusive.
+
+See [Agent Skills](agent-skills.md) for installing the packaged Skill and
+binding it to a virtual environment.

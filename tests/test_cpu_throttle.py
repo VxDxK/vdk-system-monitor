@@ -147,7 +147,10 @@ class CpuThrottleProcessorTests(unittest.TestCase):
             pd.array([None, None, 1, 0, None, None, 2, 2], dtype="UInt64"),
         )
         self.assertEqual(len(data.charts), 2)
-        self.assertEqual(len(data.charts[0].as_plotly(data.frame).data), 2)
+        core = data.charts[0].as_plotly(data.frame).data
+        self.assertEqual(len(core), 2)
+        self.assertEqual(len({trace.name for trace in core}), 2)
+        self.assertTrue(all(trace.name.startswith("cpu0 [epoch ") for trace in core))
         self.assertEqual(len(data.charts[1].as_plotly(data.frame).data), 1)
         destination = Path(fixture.root) / "throttle.csv"
         data.to_csv(destination)

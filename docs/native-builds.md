@@ -115,13 +115,13 @@ from pathlib import Path
 from vsm.binary import BinaryPreference, BinaryProvider, TargetProfile
 from vsm.runtime import Run
 
-# Automatically uses the imported source checkout's artifacts directory.
+# Use VSM_ARTIFACTS or the imported checkout's artifacts directory.
 run = Run(Path("runs/example"))
 
 # Equivalent explicit default provider.
 run = Run(Path("runs/example"), binaries=BinaryProvider())
 
-# An explicit bundle takes precedence; installed wheels need this form.
+# An explicit bundle takes precedence over VSM_ARTIFACTS.
 run = Run(Path("runs/example"), binaries=BinaryProvider(Path("/opt/vsm/artifacts")))
 
 # Force this tool's compatible GNU variant rather than preferring static musl.
@@ -136,10 +136,11 @@ provider = BinaryProvider(target_profile=TargetProfile(kernel_family="linux"))
 
 `Run(..., binaries=None)` also creates a default provider. Lookup is lazy: import,
 run construction, and workflows without native tools do not require artifacts.
-The default path is anchored to the imported source tree, with project metadata
-and native-source layout checks; it is independent of the current working
-directory and does not require `.git`. Outside a checkout, configure an explicit
-bundle. Missing artifacts produce an error with the expected manifest location
+Use an explicit provider directory or set `VSM_ARTIFACTS` on the controller
+to an absolute, trusted bundle path. Without either, the default path is anchored
+to the imported source tree and checked against its project metadata and native
+source layout. This fallback is independent of the working directory and
+requires no `.git`. Use `vsm doctor --json` to inspect the selected bundle. Missing artifacts produce an error with the expected manifest location
 and `just build-artifacts`. Wheels do not contain executable bundles, and runtime
 never downloads or builds them.
 
