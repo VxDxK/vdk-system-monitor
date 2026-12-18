@@ -67,27 +67,13 @@ def label_frame(frame: pd.DataFrame) -> pd.DataFrame:
         else:
             label = " / ".join(key)
         labels[key] = label
-    # Collision suffixes are stable across input order and preserve distinct series.
-    for label in set(labels.values()):
-        keys = sorted(key for key, value in labels.items() if value == label)
-        if len(keys) > 1:
-            for index, key in enumerate(keys, 1):
-                if identities == ("path",):
-                    parts = PurePosixPath(key[0]).parts
-                    suffix = key[0]
-                    for length in range(1, len(parts) + 1):
-                        candidate = "/".join(parts[-length:])
-                        if (
-                            sum(
-                                "/".join(PurePosixPath(other[0]).parts[-length:]) == candidate
-                                for other in keys
-                            )
-                            == 1
-                        ):
-                            suffix = candidate
-                            break
-                    labels[key] = suffix
-                else:
+    # A path may supply one of several metrics plotted on separate charts.
+    # Only the chart knows which paths need distinguishing suffixes.
+    if identities != ("path",):
+        for label in set(labels.values()):
+            keys = sorted(key for key, value in labels.items() if value == label)
+            if len(keys) > 1:
+                for index, key in enumerate(keys, 1):
                     labels[key] = f"{label} [{index}]"
     result = frame.copy()
     result["entity_label"] = [
@@ -95,3 +81,25 @@ def label_frame(frame: pd.DataFrame) -> pd.DataFrame:
         for values in frame[list(identities)].itertuples(index=False, name=None)
     ]
     return result
+
+
+def natural_key(label: str) -> tuple[str | int, ...]:
+    """Compare digit runs numerically, keeping text and numbers in alternating slots."""
+    return tuple(
+        int(part) if i % 2 else part.casefold() for i, part in enumerate(re.split(r"(\d+)", label))
+    )
+
+
+def path_suffixes(paths: set[str]) -> dict[str, str]:
+    """Shortest distinguishing tail for each of the paths sharing a display name."""
+    parts = {path: PurePosixPath(path).parts for path in paths}
+    suffixes = {}
+    for path, components in parts.items():
+        for length in range(1, len(components) + 1):
+            tail = components[-length:]
+            if all(other == path or pieces[-length:] != tail for other, pieces in parts.items()):
+                suffixes[path] = str(PurePosixPath(*tail))
+                break
+        else:
+            suffixes[path] = path
+    return suffixes
