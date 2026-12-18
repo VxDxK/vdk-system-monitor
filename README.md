@@ -34,7 +34,8 @@ uv run python scripts/build_artifacts.py
 
 Python 3.14.8 and Rust 1.94.0 are the selected development versions. Cargo.lock pins
 native dependencies. `uv sync --dev --locked` creates the project `.venv` from
-`uv.lock`. Native artifacts default to the imported checkout’s `artifacts/` directory,
+`uv.lock`. An explicit `BinaryProvider(directory)` takes precedence over
+`VSM_ARTIFACTS`. Otherwise vsm looks for `artifacts/` in the imported checkout,
 independently of the current working directory. See [native
 builds](docs/native-builds.md) for target configuration, Cargo/cross prerequisites,
 selection, and custom bundles.
@@ -65,6 +66,19 @@ source comments, limitations and usage patterns. Search is case-insensitive
 literal text; repeat `--search` to match any term. See [CLI reference](docs/cli.md)
 for categories, exit codes and extension instructions. Experiment execution and
 processing currently use the Python API and examples below.
+
+For OpenCode, Codex, and Claude Code, install the packaged scenario-writing
+Skill with the Python that has vsm installed.
+
+```bash
+~/PyVenv/bin/python -m vsm skill install opencode --artifacts /opt/vsm/artifacts
+~/PyVenv/bin/python -m vsm doctor --json --artifacts /opt/vsm/artifacts
+```
+
+Omit `--artifacts` to install for authoring alone. Use `vsm docs recipes cpu_html`
+for a ten-second Host CPU capture and an interactive HTML report.
+See [Agent Skills](docs/agent-skills.md) for project installs, venv selection,
+and diagnosis.
 
 ## API
 

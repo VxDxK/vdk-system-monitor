@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import subprocess
 import sys
@@ -13,9 +14,12 @@ from pathlib import Path
 from typing import ClassVar
 from unittest.mock import patch
 
+import pytest
+
 from vsm.cli._catalogue import entries
 from vsm.cli._render import detail, parameters
 from vsm.cli._source import parameter_docs, source_docs
+from vsm.cli.docs import CATEGORIES
 from vsm.cli.main import main
 
 
@@ -64,6 +68,7 @@ class CliTests(unittest.TestCase):
     def test_top_level_help_does_not_import_capabilities(self):
         for argument in ("--help", "--version"):
             script = f"""import sys
+from vsm.cli.docs import CATEGORIES
 from vsm.cli.main import main
 try:
     main([{argument!r}])
@@ -163,7 +168,7 @@ for module in ("vsm.action.registry", "vsm.processor.registry", "pandas", "async
         self.assertIn("ssh", output)
         status, output, _ = self.invoke("docs", "-s", "no-such-capability-98765")
         self.assertEqual(status, 0)
-        self.assertEqual(output.count("No matching capabilities."), 4)
+        self.assertEqual(output.count("No matching capabilities."), len(CATEGORIES) - 1)
 
     def test_usage_errors(self):
         for arguments in (
@@ -246,3 +251,89 @@ for module in ("vsm.action.registry", "vsm.processor.registry", "pandas", "async
             status, _, errors = self.invoke("docs", "binaries")
         self.assertEqual(status, 1)
         self.assertIn("native documentation sources are missing", errors)
+
+
+@pytest.mark.parametrize("category", ("runtime", "processing", "charts", "recipes"))
+def test_scenario_documentation_named_entries(category, capsys):
+    for entry in entries(category):
+        assert main(["docs", category, entry.name, "--json"]) == 0
+        record = json.loads(capsys.readouterr().out)
+        assert record["name"] == entry.name
+        if entry.implementation:
+            assert entry.implementation.__name__ in record["import"]
+            assert record["signature"]
+        else:
+            assert record["source"] == entry.source
+    assert main(["docs", category, "--search", "nonexistent-scenario-api", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == []
+
+
+def test_compact_docs_and_explicit_relations(capsys):
+    from vsm.cli._relations import ACTION_PROCESSORS
+
+    actions = {entry.name for entry in entries("actions")}
+    processors = {entry.name for entry in entries("processors")}
+    assert ACTION_PROCESSORS.keys() <= actions
+    assert {name for linked in ACTION_PROCESSORS.values() for name in linked} == processors
+    assert main(["docs", "actions", "proc_stat", "--compact"]) == 0
+    output = capsys.readouterr().out
+    assert "device.use" in output
+    assert "Capture" in output
+    assert "processors: proc_stat" in output
+    assert main(["docs", "processors", "time", "--related"]) == 0
+    assert "copy_file: from vsm.action.copy_file import CopyFile" in capsys.readouterr().out
+    assert main(["docs", "actions", "launch", "--related", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["related"] == {"processors": []}
+
+
+@pytest.mark.parametrize(
+    "category",
+    [
+        "network",
+        "errors",
+        "charts",
+        "runtime",
+        "processing",
+        "actions",
+        "connections",
+        "processors",
+    ],
+)
+def test_scenario_api_usage(category):
+    import ast
+
+    from vsm.cli._render import compact, facts
+
+    for item in entries(category):
+        structured = facts(item)
+        rendered = compact(item)
+        assert "ActionContext" not in rendered
+        for call in structured.get("calls", []):
+            ast.parse(call["example"])
+            assert call["example"] in rendered
+        for method in structured["methods"].values():
+            assert "(self" not in method["signature"]
+
+
+def test_usage_matches_public_calls(capsys):
+    def info(category, name):
+        assert main(["docs", category, name, "--json"]) == 0
+        return json.loads(capsys.readouterr().out)
+
+    assert info("connections", "host")["calls"] == [
+        {"example": "device = await run.connect(Host())", "result": "Device"}
+    ]
+    launch = info("actions", "launch")
+    assert [call["result"] for call in launch["calls"]] == ["Completed", "Process"]
+    assert launch["parameters"][0]["required"]
+    assert launch["parameters"][1]["default"] == "None"
+    capture = info("runtime", "capture")["methods"]
+    assert capture["log"]["kind"] == "property"
+    assert capture["wait"]["signature"].startswith("await wait()")
+    assert info("network", "endpoint")["methods"]["parse"]["kind"] == "classmethod"
+    assert "async with launch(" in info("runtime", "connection")["methods"]["launch"]["signature"]
+    assert main(["docs", "overview"]) == 0
+    assert "await run.connect" in capsys.readouterr().out
+    assert main(["docs", "actions", "proc_stat", "--related", "--json"]) == 0
+    flow = json.loads(capsys.readouterr().out)["workflow"]
+    assert "source = capture.log" in flow and "await process(CpuProcessor()" in flow

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
 from dataclasses import dataclass, fields, replace
 from pathlib import Path, PurePosixPath
 from weakref import WeakValueDictionary
@@ -50,7 +51,7 @@ def default_artifact_directory() -> Path:
         and (root / "pyproject.toml").is_file()
     ):
         raise CapabilityUnavailable(
-            "vsm is outside a source checkout; configure BinaryProvider(Path('/path/to/artifacts'))"
+            "vsm is outside a source checkout; set VSM_ARTIFACTS or configure BinaryProvider(Path('/path/to/artifacts'))"
         )
     return root / "artifacts"
 
@@ -134,7 +135,7 @@ def _compatible(item: dict, target: TargetInfo) -> str | None:
     return None
 
 
-def _variants(manifest: dict, name: str) -> list[dict]:
+def _tools(manifest: dict) -> dict:
     if not isinstance(manifest, dict):
         raise TypeError("manifest must be an object")
     if "version" in manifest:
@@ -142,6 +143,11 @@ def _variants(manifest: dict, name: str) -> list[dict]:
     tools = manifest["tools"]
     if not isinstance(tools, dict):
         raise TypeError("manifest tools must be an object")
+    return tools
+
+
+def _variants(manifest: dict, name: str) -> list[dict]:
+    tools = _tools(manifest)
     if name not in tools:
         raise CapabilityUnavailable(f"unknown binary: {name}")
     variants = tools[name]
@@ -164,6 +170,8 @@ def _artifact(directory: Path, item: dict) -> tuple[Path, dict]:
     source = directory / filename
     if source.is_symlink() or not source.resolve().is_relative_to(directory.resolve()):
         raise ValueError("artifact symlink or path escapes the bundle")
+    if not source.is_file():
+        raise ValueError(f"expected regular artifact file: {source}")
     image = source.read_bytes()
     if hashlib.sha256(image).hexdigest() != item["sha256"]:
         raise ValueError("binary hash mismatch")
@@ -212,25 +220,59 @@ def _artifact(directory: Path, item: dict) -> tuple[Path, dict]:
     return source, item
 
 
+def artifact_directory(directory: Path | None = None) -> Path:
+    """Resolve the controller bundle lazily, without consulting agent configuration."""
+    if directory is not None:
+        return directory
+    if configured := os.environ.get("VSM_ARTIFACTS"):
+        return Path(configured).expanduser()
+    return default_artifact_directory()
+
+
+def _read_manifest(directory: Path) -> dict:
+    path = directory / "manifest.json"
+    try:
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        return json.loads(path.read_text())
+    except FileNotFoundError:
+        raise CapabilityUnavailable(
+            f"artifact manifest missing at {directory / 'manifest.json'}; "
+            "run just build-artifacts or set VSM_ARTIFACTS or configure BinaryProvider(Path('/path/to/artifacts'))"
+        ) from None
+    except (OSError, ValueError) as error:
+        raise CapabilityUnavailable(f"cannot read artifact manifest: {error}") from error
+
+
+def inspect_bundle(directory: Path) -> dict[str, list[str]]:
+    """Check all declared files without deploying tools or assuming a target ABI."""
+    manifest = _read_manifest(directory)
+    try:
+        tools = _tools(manifest)
+        if not tools or not all(tools):
+            raise ValueError("expected named tools")
+        result = {}
+        for name in tools:
+            result[name] = []
+            for item in _variants(manifest, name):
+                _artifact(directory, item)
+                result[name].append(item["target"])
+        return result
+    except (KeyError, TypeError, ValueError, OSError) as error:
+        raise CapabilityUnavailable(f"invalid artifact bundle at {directory}: {error}") from error
+
+
 @dataclass(frozen=True)
 class BinaryProvider:
-    """Select compatible native tools; default to this checkout's artifacts."""
+    """Select compatible tools from directory, VSM_ARTIFACTS or the imported checkout."""
 
     directory: Path | None = None
     preferences: tuple[BinaryPreference, ...] = ()
     target_profile: TargetProfile | None = None
 
     async def resolve(self, connection: Connection, name: str) -> TargetPath:
-        directory = self.directory if self.directory is not None else default_artifact_directory()
-        try:
-            manifest = json.loads((directory / "manifest.json").read_text())
-        except FileNotFoundError:
-            raise CapabilityUnavailable(
-                f"artifact manifest missing at {directory / 'manifest.json'}; "
-                "run just build-artifacts or configure BinaryProvider(Path('/path/to/artifacts'))"
-            ) from None
-        except (OSError, ValueError) as error:
-            raise CapabilityUnavailable(f"cannot read artifact manifest: {error}") from error
+        directory = artifact_directory(self.directory)
+        manifest = _read_manifest(directory)
         target = (
             self.target_profile.apply(connection.target)
             if self.target_profile

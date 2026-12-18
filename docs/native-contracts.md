@@ -191,9 +191,10 @@ and AArch64 musl candidates. The provider inspects ELF identity and linkage,
 checks hashes and runtime requirements, and prefers compatible static musl.
 Build bundles together with the matching controller release.
 
-`Run(...)` automatically uses repository artifacts, with lazy lookup independent
-of the working directory. Explicit `BinaryProvider(directory)` overrides this;
-installed packages outside the checkout require an explicit directory. Deployment
+`Run(...)` resolves native tools lazily. An explicit `BinaryProvider(directory)`
+takes precedence over the controller's `VSM_ARTIFACTS`. Without either setting,
+vsm looks in the imported checkout, independently of the working directory.
+Installed wheels need a directory supplied by one of the first two methods. Deployment
 remains private to each connection workspace, including Host. See
 [native builds](native-builds.md) for the manifest, matching rules, build commands,
 platform verification limits, and static musl candidates on Android/OpenHarmony.

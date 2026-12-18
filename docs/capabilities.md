@@ -105,8 +105,8 @@ Unexpected completion without a configured duration remains an error.
 There are 52 action and 33 processor registrations. The controller-side `manual`
 action provides an interactive Enter-to-continue pause.
 
-Native actions use the repository artifact bundle automatically through Run; an explicit
-BinaryProvider selects a custom bundle. See [native builds](native-builds.md) for
+Native actions use an explicit BinaryProvider directory, then the controller's
+`VSM_ARTIFACTS`, then the imported checkout's artifact bundle. See [native builds](native-builds.md) for
 platform compatibility and defaults. External tools are detected through the connection
 and missing tools raise CapabilityUnavailable. Hardware polling requires matching target
 sources; read failures remain explicit records and processors reject them unless
