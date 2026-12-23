@@ -2,7 +2,9 @@
 
 import argparse
 import asyncio
+import sys
 from contextlib import AsyncExitStack
+from datetime import datetime
 from pathlib import Path
 
 from vsm.action.action import ResourceAction
@@ -32,12 +34,15 @@ async def optional[Record](
     try:
         return await stack.enter_async_context(device.use(action))
     except CollectionSourcesUnavailable as error:
-        print(f"{type(action).__name__} unavailable: {error}")
+        print(f"{type(action).__name__} unavailable: {error}", file=sys.stderr)
         return None
 
 
-async def main(output: Path, artifacts: Path | None, duration: int, ssh_host: str | None) -> None:
-    async with Run(output, binaries=BinaryProvider(artifacts)) as run:
+async def main(
+    output: Path, *, duration: int, ssh_host: str | None, binaries: BinaryProvider | None = None
+) -> Path:
+    report = output / "thermal.html"
+    async with Run(output, binaries=binaries) as run:
         device = await run.connect(SSH(destination=ssh_host) if ssh_host else Host())
         async with AsyncExitStack() as stack:
             cpu = await stack.enter_async_context(device.use(ProcStat(interval=100)))
@@ -62,16 +67,27 @@ async def main(output: Path, artifacts: Path | None, duration: int, ssh_host: st
             datasets.extend(await process(CpuThrottleProcessor(), throttle.log, params=params))
         for index, data in enumerate(datasets):
             data.to_csv(output / f"thermal-{index}.csv")
-        export_charts(datasets, output / "thermal.html")
+        export_charts(datasets, report)
+    return report
 
 
-if __name__ == "__main__":
+def cli() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path, help="Fresh run output path")
-    parser.add_argument("--artifacts", type=Path)
+    parser.add_argument("--output", type=Path, help="Override the timestamped runs/ directory")
+    parser.add_argument("--artifacts", type=Path, help="Override native bundle discovery")
     parser.add_argument("--duration", type=int, required=True, help="Stress duration in seconds")
     parser.add_argument("--ssh-host", help="Target where stress-ng is installed (default: Host)")
     args = parser.parse_args()
     if args.duration < 1:
         parser.error("--duration must be positive")
-    asyncio.run(main(args.output, args.artifacts, args.duration, args.ssh_host))
+    timestamp = datetime.now().astimezone().strftime("%Y-%m-%d_%H-%M-%S_%f")
+    output = args.output or Path("runs") / f"{timestamp}_cpu-throttling"
+    binaries = BinaryProvider(args.artifacts) if args.artifacts else None
+    result = asyncio.run(
+        main(output, duration=args.duration, ssh_host=args.ssh_host, binaries=binaries)
+    )
+    print(result.resolve())
+
+
+if __name__ == "__main__":
+    cli()

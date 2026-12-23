@@ -71,11 +71,12 @@ For OpenCode, Codex, and Claude Code, install the packaged scenario-writing
 Skill with the Python that has vsm installed.
 
 ```bash
-~/PyVenv/bin/python -m vsm skill install opencode --artifacts /opt/vsm/artifacts
-~/PyVenv/bin/python -m vsm doctor --json --artifacts /opt/vsm/artifacts
+~/PyVenv/bin/python -m vsm skill install opencode
+~/PyVenv/bin/python -m vsm doctor --json
 ```
 
-Omit `--artifacts` to install for authoring alone. Use `vsm docs recipes cpu_html`
+Editable installs discover the imported repository's `artifacts/` automatically.
+A wheel needs a separate bundle for live collection. Use `vsm docs recipes cpu_html`
 for a ten-second Host CPU capture and an interactive HTML report.
 See [Agent Skills](docs/agent-skills.md) for project installs, venv selection,
 and diagnosis.
@@ -168,6 +169,23 @@ log = capture.log
 task = run.spawn(host.do(benchmark))
 log = await task
 ```
+
+For per-job time series, set a positive window in milliseconds. Use a target
+job file with separate job reporting and leave fio's interval log options to vsm.
+
+```python
+from vsm.output.charts import export_charts
+from vsm.processing import Params, process
+from vsm.processor.fio import FioProcessor
+
+log = await host.do(Fio(args=("/path/to/benchmark.fio",), interval=1000))
+datasets = await process(FioProcessor(), log, params=Params())
+export_charts(datasets, run.output / "fio.html")
+```
+
+The first dataset contains the final summary. Each following dataset contains
+one job's throughput, IOPS and completion latency over time. See the
+[fio report details](docs/chart-reports.md#fio-time-series).
 
 Examples:
 

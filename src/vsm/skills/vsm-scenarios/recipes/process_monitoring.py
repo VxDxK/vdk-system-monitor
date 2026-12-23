@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import os
+from datetime import datetime
 from pathlib import Path
 
 from vsm.action.pid_stat import PidStat
@@ -18,10 +19,13 @@ from vsm.processor.process_io import ProcessIoProcessor
 from vsm.runtime import Run
 
 
-async def main(output: Path, artifacts: Path | None, seconds: float, pattern: str) -> None:
+async def main(
+    output: Path, *, seconds: float, pattern: str, binaries: BinaryProvider | None = None
+) -> Path:
+    report = output / "processes.html"
     if not pattern.strip():
         raise ValueError("Supply a non-empty process pattern")
-    async with Run(output, binaries=BinaryProvider(artifacts)) as run:
+    async with Run(output, binaries=binaries) as run:
         device = await run.connect(Host())
         matches = await device.do(ScanProcesses(pattern=pattern))
         # On Host the controller's own --pattern argument also matches.
@@ -35,16 +39,29 @@ async def main(output: Path, artifacts: Path | None, seconds: float, pattern: st
             await asyncio.sleep(seconds)
         datasets = await process(PidStatProcessor(), cpu.log, params=Params())
         datasets.extend(await process(ProcessIoProcessor(), io.log, params=Params()))
-        export_charts(datasets, output / "processes.html")
+        export_charts(datasets, report)
+    return report
 
 
-if __name__ == "__main__":
+def cli() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path, help="Fresh run output path")
-    parser.add_argument("--artifacts", type=Path, help="Native bundle directory")
+    parser.add_argument("--output", type=Path, help="Override the timestamped runs/ directory")
+    parser.add_argument("--artifacts", type=Path, help="Override native bundle discovery")
     parser.add_argument("--seconds", type=float, default=5.0)
     parser.add_argument("--pattern", required=True, help="Process command-line substring")
     args = parser.parse_args()
+    if not args.pattern.strip():
+        parser.error("--pattern must be non-empty")
     if not 0 < args.seconds < float("inf"):
         parser.error("--seconds must be finite and positive")
-    asyncio.run(main(args.output, args.artifacts, args.seconds, args.pattern))
+    timestamp = datetime.now().astimezone().strftime("%Y-%m-%d_%H-%M-%S_%f")
+    output = args.output or Path("runs") / f"{timestamp}_process-monitoring"
+    binaries = BinaryProvider(args.artifacts) if args.artifacts else None
+    result = asyncio.run(
+        main(output, seconds=args.seconds, pattern=args.pattern, binaries=binaries)
+    )
+    print(result.resolve())
+
+
+if __name__ == "__main__":
+    cli()

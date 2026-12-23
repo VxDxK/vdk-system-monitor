@@ -21,8 +21,11 @@ agent. Use separate roots for different clients or models.
 ```
 
 The [case catalogue](../scripts/agent_skill_cases.json) gives the prompts and
-review criteria. Supply the same missing parameters to both clients, including
-the path to the artifact bundle, input CSV pairs, interface, and workload argv.
+review criteria. Supply the same inputs to both clients, including CSV pairs,
+interface and workload argv. Configure the wheel's bundle with `VSM_ARTIFACTS`.
+Repeat case 21 with an editable installation, built artifacts and no bundle
+override or binding. Run outside the repository. In both configurations, check
+that the agent discovers the bundle without asking the user for a path.
 For case 19 the explicit project venv takes precedence. Give the agent the
 contents of each prompt file. Put the resulting script in the corresponding
 workspace, for example `B/01/scenario.py`. Save an explanation as
@@ -32,7 +35,9 @@ import of corporate answers.
 Record client and model versions and the wheel identity in `session.json`.
 Record the review in each case's separate `reviews/B/01.json` or A equivalent.
 Use verdicts `pass`, `fail` or `pending`. Check the criterion, bindings, API,
-ownership, and outputs. Record observed Skill activation, documentation calls,
+ownership, and outputs. Unless the prompt specifies otherwise, check that live
+scripts use `cli()`, `async main()`, a local date-first path under `runs/` and an
+optional `--output` override. Record observed Skill activation, documentation calls,
 corrections, and any actual execution in the review. Verify scripts before
 running them on authorized targets.
 

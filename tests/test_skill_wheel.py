@@ -9,6 +9,7 @@ import venv
 from pathlib import Path
 
 import pytest
+from test_binary import variant
 
 
 @pytest.mark.skipif(
@@ -130,7 +131,11 @@ def test_install_skill_from_wheel_outside_checkout(tmp_path):
 
     bundle = project / "local bundle"
     bundle.mkdir()
-    (bundle / "manifest.json").write_text("{}")
+    # Check discovery with non-executed ELF fixtures, independent of local builds.
+    item = variant(bundle, architecture="x86_64")
+    (bundle / "manifest.json").write_text(
+        json.dumps({"tools": {"rfpoll": [item], "targetctl": [item]}})
+    )
     cli(
         "skill",
         "update",
@@ -164,4 +169,19 @@ def test_install_skill_from_wheel_outside_checkout(tmp_path):
     else:
         assert wakeup["status"] in {"ok", "delayed", "inconclusive"}
         assert len(wakeup["delays_ms"]) == 3
-    assert "cpu.html" in json.loads(cli("docs", "recipes", "cpu_html", "--json"))["source"]
+    configured = subprocess.run(
+        [python, "-I", "-B", "-m", "vsm", "doctor", "--json"],
+        cwd=project,
+        env=env | {"VSM_ARTIFACTS": str(bundle)},
+        text=True,
+        capture_output=True,
+        timeout=10,
+        check=False,
+    )
+    data = json.loads(configured.stdout)
+    assert data["artifacts"]["directory"] == str(bundle)
+    assert data["artifacts"]["status"] == "ok"
+    assert configured.returncode == int(data["asyncio_wakeup"]["status"] != "ok")
+    source = json.loads(cli("docs", "recipes", "cpu_html", "--json"))["source"]
+    assert source == (project_manifest.parent / "recipes/cpu_html.py").read_text()
+    assert "def cli()" in source and "async def main(" in source and "cpu.html" in source

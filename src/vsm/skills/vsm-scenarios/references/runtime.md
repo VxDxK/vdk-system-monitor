@@ -1,6 +1,7 @@
 # Runtime and capture
 
-Enter `Run` with a fresh output directory and connect through `await run.connect`.
+Use `async with Run(output) as run:` in `async main()`. Let Run create the
+fresh directory selected by `cli()`. Connect through `await run.connect`.
 Use the returned device object to select a target. Labels are for display.
 `device.do` awaits the result. `device.use` enters a resource and owns its cleanup.
 Some launch-like actions support both with different return types.

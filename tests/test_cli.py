@@ -333,7 +333,10 @@ def test_usage_matches_public_calls(capsys):
     assert info("network", "endpoint")["methods"]["parse"]["kind"] == "classmethod"
     assert "async with launch(" in info("runtime", "connection")["methods"]["launch"]["signature"]
     assert main(["docs", "overview"]) == 0
-    assert "await run.connect" in capsys.readouterr().out
+    overview = capsys.readouterr().out
+    assert "await run.connect" in overview
+    assert "async with Run(output) as run" in overview
+    assert "VSM_ARTIFACTS" in overview and "checkout" in overview
     assert main(["docs", "actions", "proc_stat", "--related", "--json"]) == 0
     flow = json.loads(capsys.readouterr().out)["workflow"]
     assert "source = capture.log" in flow and "await process(CpuProcessor()" in flow

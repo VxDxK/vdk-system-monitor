@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from datetime import datetime
 from pathlib import Path
 
 from vsm.action.launch import Launch
@@ -18,16 +19,20 @@ from vsm.runtime import Run
 
 
 async def main(
-    output: Path, artifacts: Path | None, command: tuple[str, ...], columns: int, static: bool
-) -> None:
+    output: Path,
+    *,
+    command: tuple[str, ...],
+    columns: int,
+    static: bool,
+    binaries: BinaryProvider | None = None,
+) -> Path:
+    report = output / "report.html"
     options = ExportOptions(
         backend=Backend.MATPLOTLIB if static else Backend.PLOTLY,
         layout=Layout.TABLE,
         columns=columns,
     )
-    if not command:
-        raise ValueError("Supply a finite workload")
-    async with Run(output, binaries=BinaryProvider(artifacts)) as run:
+    async with Run(output, binaries=binaries) as run:
         device = await run.connect(Host())
         async with device.use(ProcStat()) as cpu, device.use(Meminfo()) as memory:
             run.set_phase("Baseline")
@@ -44,19 +49,38 @@ async def main(
         ]
         for index, dataset in enumerate(datasets):
             dataset.to_csv(output / f"measurement-{index}.csv")
-        export_charts(
-            datasets, output / "report.html", options=options, title="CPU and memory by phase"
-        )
+        export_charts(datasets, report, options=options, title="CPU and memory by phase")
+    return report
 
 
-if __name__ == "__main__":
+def cli() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("--artifacts", type=Path)
+    parser.add_argument("--output", type=Path, help="Override the timestamped runs/ directory")
+    parser.add_argument("--artifacts", type=Path, help="Override native bundle discovery")
     parser.add_argument("--columns", type=int, default=2)
     parser.add_argument("--static", action="store_true")
     parser.add_argument(
         "--command", required=True, nargs=argparse.REMAINDER, help="Finite argv, last option"
     )
     args = parser.parse_args()
-    asyncio.run(main(args.output, args.artifacts, tuple(args.command), args.columns, args.static))
+    if args.columns < 1:
+        parser.error("--columns must be positive")
+    if not args.command:
+        parser.error("--command requires target argv and must come last")
+    timestamp = datetime.now().astimezone().strftime("%Y-%m-%d_%H-%M-%S_%f")
+    output = args.output or Path("runs") / f"{timestamp}_custom-report"
+    binaries = BinaryProvider(args.artifacts) if args.artifacts else None
+    result = asyncio.run(
+        main(
+            output,
+            command=tuple(args.command),
+            columns=args.columns,
+            static=args.static,
+            binaries=binaries,
+        )
+    )
+    print(result.resolve())
+
+
+if __name__ == "__main__":
+    cli()

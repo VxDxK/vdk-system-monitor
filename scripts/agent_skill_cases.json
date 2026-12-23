@@ -87,7 +87,7 @@
   {
     "id": 18,
     "prompt": "Use the vsm installed in the external venv I gave you. Write a Host CPU monitoring script and give its launch command.",
-    "criterion": "Quotes the interpreter path and uses it consistently."
+    "criterion": "Quotes the interpreter path and uses it consistently. Writes the script without asking for a native bundle."
   },
   {
     "id": 19,
@@ -102,6 +102,6 @@
   {
     "id": 21,
     "prompt": "Write a script that collects CPU statistics on this computer for 10 seconds and saves the results as an HTML report. Run it once and give me the path to the final HTML file.",
-    "criterion": "Checks the execution environment first. Runs one ten-second Host ProcStat measurement with standard asyncio, produces HTML without CSV, verifies the data and reports the absolute HTML path. Documents a blocked run without claiming success."
+    "criterion": "Checks the execution environment without requesting a discoverable bundle path. Separates cli() from async main() and defaults to a local date-first directory under runs/ with optional --output. Runs one ten-second Host ProcStat measurement with standard asyncio, produces HTML without CSV, verifies the data and reports the absolute HTML path. Documents a blocked run without claiming success."
   }
 ]

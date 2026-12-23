@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from datetime import datetime
 from pathlib import Path
 
 from vsm.action.meminfo import Meminfo
@@ -15,8 +16,9 @@ from vsm.processor.proc_stat import CpuProcessor
 from vsm.runtime import Run
 
 
-async def main(output: Path, artifacts: Path | None, seconds: float) -> None:
-    async with Run(output, binaries=BinaryProvider(artifacts)) as run:
+async def main(output: Path, *, seconds: float, binaries: BinaryProvider | None = None) -> Path:
+    report = output / "charts.html"
+    async with Run(output, binaries=binaries) as run:
         device = await run.connect(Host())
         async with (
             device.use(ProcStat(interval=250)) as cpu,
@@ -25,15 +27,24 @@ async def main(output: Path, artifacts: Path | None, seconds: float) -> None:
             await asyncio.sleep(seconds)
         cpu_task = run.spawn(process(CpuProcessor(), cpu.log, params=Params()))
         memory_task = run.spawn(process(MeminfoProcessor(), memory.log, params=Params()))
-        export_charts([*(await cpu_task), *(await memory_task)], output / "charts.html")
+        export_charts([*(await cpu_task), *(await memory_task)], report)
+    return report
 
 
-if __name__ == "__main__":
+def cli() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path, help="Fresh run output path")
-    parser.add_argument("--artifacts", type=Path, help="Native bundle directory")
+    parser.add_argument("--output", type=Path, help="Override the timestamped runs/ directory")
+    parser.add_argument("--artifacts", type=Path, help="Override native bundle discovery")
     parser.add_argument("--seconds", type=float, default=5.0)
     args = parser.parse_args()
     if not 0 < args.seconds < float("inf"):
         parser.error("--seconds must be finite and positive")
-    asyncio.run(main(args.output, args.artifacts, args.seconds))
+    timestamp = datetime.now().astimezone().strftime("%Y-%m-%d_%H-%M-%S_%f")
+    output = args.output or Path("runs") / f"{timestamp}_parallel-monitoring"
+    binaries = BinaryProvider(args.artifacts) if args.artifacts else None
+    result = asyncio.run(main(output, seconds=args.seconds, binaries=binaries))
+    print(result.resolve())
+
+
+if __name__ == "__main__":
+    cli()

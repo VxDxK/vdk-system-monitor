@@ -1,11 +1,11 @@
 # Connections and native artifacts
 
-The controller runs Python and holds the artifacts bundle. Linux targets run
-the selected native binaries and do not require Python. Pass
-`Run(output, binaries=BinaryProvider(artifacts))` with a trusted controller
-directory. With `artifacts=None`, vsm uses `VSM_ARTIFACTS` or the imported
-checkout. For a wheel supply the directory explicitly or via the environment.
-See [execution diagnostics](execution-environment.md) for Skill bindings.
+Use `Run(output)` by default. Its BinaryProvider checks `VSM_ARTIFACTS` and
+then the imported vsm checkout's `artifacts/`, even from a different working
+directory. Linux targets receive the selected tools and need no Python.
+For an explicit override use `Run(output, binaries=BinaryProvider(directory))`.
+The directory is on the controller. A standalone wheel needs a separate bundle.
+See [execution diagnostics](execution-environment.md) before requesting a path.
 
 Host and SSH need targetctl for process and workspace ownership. Individual measurements may need other binaries, Linux
 sources, or permissions.

@@ -9,14 +9,15 @@ and runnable examples. The wheel contains the Skill and the CLI docs.
 On the Linux controller, invoke vsm with the Python that should supply its API.
 
 ```bash
-~/PyVenv/bin/python -m vsm skill install opencode --artifacts /opt/vsm/artifacts
+~/PyVenv/bin/python -m vsm skill install opencode
 ~/PyVenv/bin/python -m vsm skill doctor opencode
 ```
 
 Open your experiments directory in the agent and ask it to use
 `vsm-scenarios`. For example, ask it to collect Host CPU and memory at 250 ms
-for ten seconds and export CSV and HTML. Omit `--artifacts` for authoring
-before a bundle or target is available.
+for ten seconds and export CSV and HTML. With an editable install, `Run(output)`
+discovers the imported repository's `artifacts/` from any working directory.
+No bundle is needed for writing scripts or rendering existing data.
 
 | Agent | User skill root | Project skill root |
 |---|---|---|
@@ -46,7 +47,28 @@ in `environment.md` and uses a project-relative path where possible. Treat a
 binding to an external absolute path as local configuration. In a session you
 can supply a different interpreter in the request or through `VSM_PYTHON`.
 
-## Bind a native bundle and check execution
+## Run a scenario with the defaults
+
+Copy `recipes/cpu_html.py` from the installed Skill. It samples Host CPU for
+ten seconds at 250 ms intervals. With an editable install and built artifacts,
+or a configured `VSM_ARTIFACTS`, run the check and script from your experiment
+directory.
+
+```bash
+~/PyVenv/bin/python -m vsm doctor --json &&
+  timeout -k 5s 45s ~/PyVenv/bin/python cpu_html.py
+```
+
+Live recipes separate argument handling in `cli()` from the experiment in
+`async main()`. Each prints the absolute report path after cleanup. By
+default the output path starts with `runs/` in the current directory and
+uses the controller's local timestamp through microseconds followed by the
+scenario name, for example `runs/2026-12-22_09-15-30_123456_cpu-html/cpu.html`.
+Use `--output PATH` for a specific unused run directory. Place options before
+`--command` in workload recipes. Offline rendering uses synchronous `main()`
+and an explicit `--report` path.
+
+## Override native bundle discovery
 
 `skill install` and `skill update` accept `--artifacts PATH` for the controller
 directory containing `manifest.json`. Both the Python and bundle bindings are
@@ -74,15 +96,6 @@ can still be used for authoring. Before live execution, use
 integrity and asyncio wakeups. A delayed wakeup can stall Host startup before
 the collector runs. Use an authorized environment with working wakeups and
 keep the scenario's standard asyncio loop.
-
-For a local CPU report, copy `recipes/cpu_html.py` from the installed Skill.
-The script defaults to ten seconds at 250 ms intervals and prints the absolute
-HTML path. Run it with a fresh output directory and a separate launch deadline
-after checking the diagnostic result.
-
-```bash
-timeout -k 5s 45s ~/PyVenv/bin/python cpu_html.py cpu-run --artifacts /opt/vsm/artifacts
-```
 
 ## Manage the installed copy
 

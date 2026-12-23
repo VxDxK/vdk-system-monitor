@@ -67,7 +67,7 @@ def public_items(category: str) -> dict[str, tuple[Callable, tuple[str, ...], st
                 ),
                 (
                     "Own an experiment, its new output directory, connections, and supervised tasks. "
-                    "Enter with async with Run(output, binaries=...)."
+                    "Enter with async with Run(output) as run. The default provider discovers native tools."
                 ),
             ),
             "device": (
@@ -88,7 +88,7 @@ def public_items(category: str) -> dict[str, tuple[Callable, tuple[str, ...], st
             "binary_provider": (
                 BinaryProvider,
                 (),
-                "Select an artifact bundle on the controller and validate compatible target tools.",
+                "Use an explicit directory, VSM_ARTIFACTS, or the imported checkout's artifacts/ in that order.",
             ),
             "process": (
                 Process,

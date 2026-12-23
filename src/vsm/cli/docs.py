@@ -45,7 +45,10 @@ def run(options: argparse.Namespace) -> int:
         if options.name or options.brief or options.compact or options.search or options.related:
             options.docs_parser.error("overview accepts only --json")
         overview = [
-            "Enter async with Run(output, binaries=BinaryProvider(artifacts)) as run using a fresh path.",
+            "Use cli() for arguments and asyncio.run(main(...)) to start the experiment.",
+            "In async main(), enter async with Run(output) as run using a fresh path.",
+            "Run discovers VSM_ARTIFACTS or the imported checkout's artifacts/ from any working directory.",
+            "Before live collection, check vsm doctor --json. Use --artifacts only for an override.",
             "Connect with device = await run.connect(Host()) or use an SSH backend.",
             "Use await device.do(action) for results or async with device.use(action) as resource for scoped work.",
             "Read capture.log after scope exit. Use await process(processor, log, params=Params()).",

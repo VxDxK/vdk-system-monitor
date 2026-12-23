@@ -25,6 +25,8 @@ def test_project_installation_and_relative_venv(tmp_path, monkeypatch, capsys):
     for root in (".opencode", ".agents", ".claude"):
         folder = project / root / "skills" / NAME
         assert (folder / "SKILL.md").read_bytes() == bundle()["SKILL.md"]
+        environment = (folder / "environment.md").read_text()
+        assert "Artifacts (automatic)" in environment and "vsm doctor --json" in environment
         assert json.loads((folder / MANIFEST).read_text())["python"] == ".venv/bin/python"
         assert (
             'relative to the project root): ".venv/bin/python"'
@@ -109,7 +111,7 @@ def test_recipe_loads_without_running_main(tmp_path, filename):
     path = tmp_path / Path(filename).name
     path.write_bytes(source)
     namespace = runpy.run_path(str(path))
-    assert callable(namespace["main"])
+    assert callable(namespace["main"]) and callable(namespace["cli"])
     assert sorted(tmp_path.iterdir()) == [path]
 
 

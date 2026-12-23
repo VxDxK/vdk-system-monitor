@@ -184,7 +184,7 @@ remain gaps. Rup uses upstream 0.15.1 response accounting.
 | rup | RTT timeline, distribution and summary table in one section |
 | top | CPU timeline and distributions for consumers whose mean exceeds 5% |
 | wifi_conn_info | Per-station table, signal, duration, TX counters, byte/packet totals, bitrate, bandwidth; typed TX/RX MCS/NSS/GI/DCM |
-| fio | Results table and benchmark charts |
+| fio | Results table, summary bars and optional per-job time series |
 | time | Timing table and chart |
 | disk_io | Per-disk byte and operation rates |
 | swap | Total/used bytes and usage percentage |
@@ -235,3 +235,30 @@ Inspect 1440px, 1024px and
 controls, and offline loading. Content tests and JavaScript syntax checks do not
 establish browser behavior. Real Wi-Fi/battery/netlink behavior requires suitable
 targets independently of chart acceptance.
+
+## Fio time series
+
+`Fio(args=..., interval=1000)` requests one-second windows. The default
+`interval=None` collects only the final JSON. Both modes produce a results table
+and three summary bar charts. Interval mode adds one section per job instance
+in JSON order, including numbered clones from `numjobs`. Each section contains
+throughput (MiB/s), IOPS and completion latency (ms) for the recorded read,
+write and trim directions. Plotly shows p99 initially. Use the legend for p50
+and p95. Static plots show all three histogram estimates.
+
+Use a Linux fio with alternate monotonic epochs and full-resolution 1856-bin
+completion histograms (tested with fio 3.43). Disable `group_reporting` and
+leave log prefixes, per-job logging, clock and window options to vsm. CLI
+conflicts are checked before launch and reported job-file options are checked
+at finalization. Each job requires three log files alongside `data.log`:
+`fio_bw.N.log`, `fio_iops.N.log` and `fio_clat_hist.N.log`, numbered from 1.
+Keep the raw files together for processing. CSV exports retain the processed
+data and chart descriptions in the usual CSV and JSON sidecar pairs.
+
+Each metric uses its own recorded window timestamps. The `time` column is
+seconds from a common target clock sample before launch. Calibrated charts
+use controller time, including job start delays. The `metric` column selects
+the applicable values in each row. Empty windows have no estimated percentiles.
+Gaps longer than 1.5 windows break a series. Short jobs may end before fio
+emits a window. An interrupted capture retains available logs, and partial
+processing still requires valid summary JSON and unambiguous job identities.

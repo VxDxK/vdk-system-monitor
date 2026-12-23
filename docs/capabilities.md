@@ -1,6 +1,6 @@
 # Capability catalogue
 
-All public action `interval` values are positive integer **milliseconds**. Booleans,
+All enabled action `interval` values are positive integer **milliseconds**. Booleans,
 floats, zero, and negatives are rejected during construction. Defaults are:
 
 | Actions | Default interval |
@@ -10,6 +10,7 @@ floats, zero, and negatives are rejected during construction. Defaults are:
 | PeriodicLauncher, Ss | 1000 ms |
 | WifiConnInfo | 500 ms |
 | Rup | 100 ms |
+| Fio | None (summary only) |
 
 For example, `interval=100` selects a 100 ms sampling interval. Durations,
 timeouts, and `LogMetadata.interval_seconds` use seconds.
@@ -36,7 +37,7 @@ privileged, and hardware behavior needs its corresponding integration environmen
 | `cpu_time_in_state` | `CpuTimeInState` | `use` | `cpu_time_in_state` | `paths` |
 | `ddr_freq` | `DdrFreq` | `use` | `ddr_freq` | `paths`, `interval`, `duration` |
 | `dmesg` | `Dmesg` | `do` / `use` | `—` | `args` |
-| `fio` | `Fio` | `do` / `use` | `fio` | `args` |
+| `fio` | `Fio` | `do` / `use` | `fio` | `args`, [`interval`](chart-reports.md#fio-time-series) |
 | `frame_count` | `FrameCount` | `use` | `frame_count` | `paths`, `interval`, `duration` |
 | `ftrace` | `Ftrace` | `do` / `use` | `—` | `events`, `directory` |
 | `gpu_freq` | `GpuFreq` | `use` | `gpu_freq` | `paths`, `interval`, `duration` |

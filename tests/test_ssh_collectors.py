@@ -5,6 +5,7 @@ from native_artifacts import native_artifact
 import asyncio
 import glob
 import json
+import shutil
 import sys
 import tempfile
 import types
@@ -15,12 +16,14 @@ from unittest.mock import patch
 
 from asyncssh.misc import async_context_manager
 
+from vsm.action.fio import Fio
 from vsm.action.proc_stat import ProcStat
 from vsm.connection._command import shell_command
 from vsm.connection.host import Host
 from vsm.connection.ssh import SSHConnection
 from vsm.models import ActionId, EnvVar, Exec, Shell
 from vsm.processing import Params, process
+from vsm.processor.fio import FioProcessor
 from vsm.processor.proc_stat import CpuProcessor
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -81,6 +84,9 @@ class LocalClient:
 
 
 class LocalSFTP:
+    async def get(self, source, destination):
+        await asyncio.to_thread(shutil.copyfile, source, destination)
+
     async def glob(self, pattern):
         return glob.glob(pattern)
 
@@ -155,6 +161,36 @@ class SSHCollectorTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.connection._processes)
         result = await self.connection.run(Exec(argv=("/bin/echo", "still connected")))
         self.assertEqual(result.stdout, b"still connected\n")
+
+    @unittest.skipUnless(shutil.which("fio"), "fio unavailable")
+    async def test_fio_interval_logs_over_local_ssh(self):
+        async with asyncio.timeout(25), asyncio.TaskGroup() as tasks:
+            ctx = types.SimpleNamespace(
+                connection=self.connection,
+                action_id=ActionId("fio"),
+                output_path=lambda name: self.root / name,
+                supervise=tasks.create_task,
+            )
+            action = Fio(
+                args=(
+                    "--ioengine=null",
+                    "--size=1m",
+                    "--time_based",
+                    "--runtime=1",
+                    "--rate_iops=200",
+                    "--name=n1",
+                    "--name=n2",
+                    "--rw=trim",
+                ),
+                interval=200,
+            )
+            async with action.open(ctx) as capture:
+                await capture.wait()
+            summary, read, trim = FioProcessor().process(capture.log, params=Params())
+            self.assertEqual(summary.frame.job.nunique(), 2)
+            self.assertEqual(set(read.frame.operation), {"read"})
+            self.assertEqual(set(trim.frame.operation), {"trim"})
+            self.assertTrue(trim.frame.p99_ms.notna().any())
 
     async def test_graceful_collector_shutdown_then_processing(self):
         manifest = ROOT / "artifacts/manifest.json"

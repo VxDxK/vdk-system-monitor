@@ -133,13 +133,19 @@ def _payload(
 
     interpreter = bind(python)
     directory = bind(artifacts) if artifacts else None
+    artifact_hint = (
+        f"Artifacts {describe(directory)}"
+        if directory
+        else "Artifacts (automatic): use VSM_ARTIFACTS or the imported vsm checkout's `artifacts/` "
+        "from any working directory. Run `vsm doctor --json` before requesting a path."
+    )
     installed_version = version("vsm")
     files = bundle()
     files[ENVIRONMENT] = (
         "# VSM Python environment\n\n"
         f"Scope: {'project' if project else 'user or custom'}\n\n"
         f"Interpreter {describe(interpreter)}\n\n"
-        f"Artifacts {describe(directory) if directory else 'unbound (use VSM_ARTIFACTS or checkout)'}\n\n"
+        f"{artifact_hint}\n\n"
         f"Package version at installation: {installed_version}\n"
     ).encode()
     return Installation(

@@ -37,6 +37,28 @@ Preserve the venv's executable path even when it is a symlink. An absolute
 interpreter path belongs in local configuration or the launch command. If the
 agent's shell is unavailable, state which API and checks could not be verified.
 
+## Default artifact discovery
+
+Start with `async with Run(output) as run:`. Run creates a default
+`BinaryProvider`. With an editable installation it discovers `artifacts/` in
+the **imported vsm repository**, even when the script runs elsewhere.
+Do not ask for a bundle path up front, search the filesystem, or hardcode a
+checkout. Writing a script and offline rendering require no native bundle.
+
+For a requested live run, apply the first matching choice to both
+`vsm doctor --json` and the recipe.
+
+1. A user-specified bundle via `--artifacts PATH`.
+2. Existing `VSM_ARTIFACTS` in the controller environment. Omit the flag.
+3. A trusted bundle binding in `environment.md` via `--artifacts PATH`.
+   Resolve project-relative paths from the project root.
+4. Automatic discovery. Omit the flag.
+
+Only ask for a path if diagnostics establish that the required bundle is
+unavailable and the known configuration cannot resolve it. A standalone
+wheel needs a separate bundle for live collection. A wakeup delay alone
+does not indicate a missing bundle.
+
 ## Find only the API needed for the request
 
 Map each requested outcome to a measurement. Decide which missing sources
@@ -74,6 +96,55 @@ Treat a matching installed recipe as the example for its existing calls.
 Check new API accesses with focused docs before editing. Avoid repeating
 introspection for calls already covered by the recipe or docs.
 Avoid loading the full catalogue, repository, or installed source tree.
+
+## Default script structure
+
+Unless the user specifies otherwise, follow this outline. Use the closest
+recipe for complete imports, validation and collection logic.
+
+```python
+import argparse
+import asyncio
+from datetime import datetime
+from pathlib import Path
+
+from vsm.connection.host import Host
+from vsm.runtime import Run
+
+
+async def main(output: Path, *, duration: float) -> Path:
+    async with Run(output) as run:
+        device = await run.connect(Host())
+        # Collect, run the workload, process finalized logs and export.
+    return output
+
+
+def cli() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--duration", type=float, default=10.0)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    if not 0 < args.duration < float("inf"):
+        parser.error("--duration must be finite and positive")
+    timestamp = datetime.now().astimezone().strftime("%Y-%m-%d_%H-%M-%S_%f")
+    output = args.output or Path("runs") / f"{timestamp}_cpu-monitoring"
+    result = asyncio.run(main(output, duration=args.duration))
+    print(result.resolve())
+
+
+if __name__ == "__main__":
+    cli()
+```
+
+- Keep argument parsing and validation in `cli()`. Pass typed parameters to
+  `main()`. Use small helpers where needed. Keep offline rendering synchronous.
+- Use the controller's local time and an English kebab-case scenario name.
+  Keep `runs/` relative to the working directory. Let Run create its directory.
+- Return the specific report path when requested. Print its absolute path
+  after successful cleanup. Send progress and warnings to stderr.
+- For an optional bundle override, accept `--artifacts` as in `cpu_html.py`.
+  Passing `binaries=None` is equivalent to `Run(output)`. For a script without
+  that option, set `VSM_ARTIFACTS` for the diagnostic and script when needed.
 
 ## Compose the experiment
 
@@ -121,15 +192,12 @@ settings or install dependencies only when authorized. For authoring alone,
 report what was checked and give the launch command.
 
 Before the first requested live run in each environment, use the same Python,
-permissions and artifact selection for diagnostics and execution. Prefer the
-user's explicit `--artifacts`, then `VSM_ARTIFACTS`, then a trusted artifact
-path from `environment.md` passed as `--artifacts`, then checkout discovery.
-Resolve project bindings from the project root. Omit the flag for environment
-or checkout lookup. No bundle is needed for offline rendering.
+permissions and artifact selection for diagnostics and execution. For example,
+these commands use automatic discovery or an existing `VSM_ARTIFACTS`.
 
 ```bash
-"$PYTHON" -m vsm doctor --json --artifacts "$BUNDLE" &&
-  timeout -k 5s 45s "$PYTHON" cpu_html.py fresh-output --artifacts "$BUNDLE"
+"$PYTHON" -m vsm doctor --json &&
+  timeout -k 5s 45s "$PYTHON" cpu_html.py
 ```
 
 Check the doctor result **before** launching. For delayed or uncertain

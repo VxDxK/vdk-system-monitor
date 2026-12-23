@@ -30,6 +30,7 @@ class Line(SeriesChart):
     integer_y: bool = False
     step: bool = False
     datetime_x: bool = True
+    legend_only: tuple[str, ...] = ()
 
     def _dated(self, frame: pd.DataFrame) -> bool:
         return (
@@ -78,6 +79,7 @@ class Line(SeriesChart):
                     x=self._x_values(group, timezone=timezone),
                     y=values,
                     name=label,
+                    visible="legendonly" if column in self.legend_only else None,
                     text=hover,
                     hovertemplate="%{fullData.name}<br>"
                     + ("%{x|%Y-%m-%d %H:%M:%S.%L} " + zone_label if dated else "%{x}")

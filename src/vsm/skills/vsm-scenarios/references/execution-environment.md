@@ -1,15 +1,20 @@
 # Execution diagnostics
 
 Use the trusted controller interpreter in the same execution environment as
-the script. Run `"$PYTHON" -m vsm doctor --json` with the same optional
-`--artifacts` flag. This checks local files and worker callbacks without
+the script. Start with `"$PYTHON" -m vsm doctor --json`. Omit `--artifacts`
+for automatic checkout discovery or an existing `VSM_ARTIFACTS`. Apply a
+trusted Skill binding only if the user and environment supply no override.
+Use the same selection for the recipe. This checks files and callbacks without
 connecting to a target, starting a collector or consuming a measurement.
 
 - Check `python.executable` and `vsm.location` against the intended environment.
 - Inspect `artifacts.directory`, `tools` and any error. A wheel needs a trusted
   controller bundle, supplied explicitly or through `VSM_ARTIFACTS`. An editable
-  checkout can discover its own bundle. Never guess a path from the current
-  directory. Fix missing files, hash failures and invalid metadata before use.
+  installation discovers the imported repository's `artifacts/` regardless of
+  the working directory. If the manifest is missing there, report its expected
+  location and the checkout build command `just build-artifacts`. If the bundle
+  is valid, proceed without asking for a path. Report hash or metadata failures
+  separately and never silently switch bundles.
   The tool inventory checks for targetctl and rfpoll for Host CPU. Other actions
   may have different requirements. Target ABI, permissions, loader and sources
   are checked at execution time.
