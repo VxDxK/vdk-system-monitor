@@ -7,6 +7,9 @@ local implementation, tests, and documentation. Keep implementation, examples,
 tests, and project documentation here. Do not
 modify sibling projects as part of vsm development.
 
+Use English for all repository content, including code, comments, documentation,
+tests, examples, and evaluation prompts. Reply to users in their preferred language.
+
 The distribution and Python import name are both `vsm`. Python orchestrates
 experiments on a controller; small Rust executables collect data on targets.
 Targets do not require Python. Current backends are Host and SSH, with Linux

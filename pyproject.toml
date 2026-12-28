@@ -37,3 +37,6 @@ packages = ["src/vsm"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "binary-utils/src/bin" = "vsm/_native_sources"
+
+[tool.hatch.build.targets.sdist]
+artifacts = ["src/vsm/skills/**/*.md", "src/vsm/skills/**/*.py"]

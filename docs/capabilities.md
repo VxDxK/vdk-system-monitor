@@ -1,6 +1,6 @@
 # Capability catalogue
 
-All public action `interval` values are positive integer **milliseconds**. Booleans,
+All enabled action `interval` values are positive integer **milliseconds**. Booleans,
 floats, zero, and negatives are rejected during construction. Defaults are:
 
 | Actions | Default interval |
@@ -10,6 +10,7 @@ floats, zero, and negatives are rejected during construction. Defaults are:
 | PeriodicLauncher, Ss | 1000 ms |
 | WifiConnInfo | 500 ms |
 | Rup | 100 ms |
+| Fio | None (summary only) |
 
 For example, `interval=100` selects a 100 ms sampling interval. Durations,
 timeouts, and `LogMetadata.interval_seconds` use seconds.
@@ -36,7 +37,7 @@ privileged, and hardware behavior needs its corresponding integration environmen
 | `cpu_time_in_state` | `CpuTimeInState` | `use` | `cpu_time_in_state` | `paths` |
 | `ddr_freq` | `DdrFreq` | `use` | `ddr_freq` | `paths`, `interval`, `duration` |
 | `dmesg` | `Dmesg` | `do` / `use` | `—` | `args` |
-| `fio` | `Fio` | `do` / `use` | `fio` | `args` |
+| `fio` | `Fio` | `do` / `use` | `fio` | `args`, [`interval`](chart-reports.md#fio-time-series) |
 | `frame_count` | `FrameCount` | `use` | `frame_count` | `paths`, `interval`, `duration` |
 | `ftrace` | `Ftrace` | `do` / `use` | `—` | `events`, `directory` |
 | `gpu_freq` | `GpuFreq` | `use` | `gpu_freq` | `paths`, `interval`, `duration` |
@@ -105,8 +106,8 @@ Unexpected completion without a configured duration remains an error.
 There are 52 action and 33 processor registrations. The controller-side `manual`
 action provides an interactive Enter-to-continue pause.
 
-Native actions use the repository artifact bundle automatically through Run; an explicit
-BinaryProvider selects a custom bundle. See [native builds](native-builds.md) for
+Native actions use an explicit BinaryProvider directory, then the controller's
+`VSM_ARTIFACTS`, then the imported checkout's artifact bundle. See [native builds](native-builds.md) for
 platform compatibility and defaults. External tools are detected through the connection
 and missing tools raise CapabilityUnavailable. Hardware polling requires matching target
 sources; read failures remain explicit records and processors reject them unless
@@ -115,7 +116,7 @@ dependent on a suitable executable/profile; ADB/HDC transports are not implement
 
 No one-to-one action/processor relationship is required: settings/discovery have typed
 values, traces/profilers retain raw outputs, and processors can emit several datasets.
-This release supports binary-utils JSONL, Linux text tool outputs, iperf JSON, fio JSON,
+This release supports binary-utils JSONL, Linux text tool outputs, iperf JSON, fio JSON with optional per-job or grouped interval logs,
 and before/after residency snapshots. Rup uses pinned upstream 0.15.1 CLI/wire behavior
 and JSONL v3; other native tools expose vsm-specific contracts.
 

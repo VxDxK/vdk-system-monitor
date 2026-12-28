@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import UTC
 from datetime import timezone as Timezone
+from math import floor, inf, isfinite, log10
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -13,6 +14,14 @@ from ._timezone import timezone_label
 from .series import SeriesChart
 
 
+def _integer_step(span: float) -> int:
+    if not isfinite(span) or span <= 8:
+        return 1
+    target = span / 8
+    scale = 10 ** floor(log10(target))
+    return min((scale, 2 * scale, 5 * scale, 10 * scale), key=lambda step: abs(step - target))
+
+
 @dataclass(frozen=True, kw_only=True)
 class Line(SeriesChart):
     markers: bool = False
@@ -21,6 +30,7 @@ class Line(SeriesChart):
     integer_y: bool = False
     step: bool = False
     datetime_x: bool = True
+    legend_only: tuple[str, ...] = ()
 
     def _dated(self, frame: pd.DataFrame) -> bool:
         return (
@@ -48,6 +58,7 @@ class Line(SeriesChart):
         zone_label = timezone_label(timezone)
         figure = go.Figure()
         dated = self._dated(frame)
+        low, high = inf, -inf
         for label, group, column in self.series(frame):
             hover = self.hover_text(group)
             if dated and "timestamp_uncertainty_ns" in group:
@@ -57,11 +68,18 @@ class Line(SeriesChart):
                     else text
                     for text, error in zip(hover, group["timestamp_uncertainty_ns"], strict=True)
                 ]
+            values = group[column] if self.categorical else group[column] * self.y_scale
+            if self.integer_y and self.y_range is None:
+                bounds = values.dropna()
+                if not bounds.empty:
+                    low = min(low, float(bounds.min()))
+                    high = max(high, float(bounds.max()))
             figure.add_trace(
                 go.Scatter(
                     x=self._x_values(group, timezone=timezone),
-                    y=group[column] if self.categorical else group[column] * self.y_scale,
+                    y=values,
                     name=label,
+                    visible="legendonly" if column in self.legend_only else None,
                     text=hover,
                     hovertemplate="%{fullData.name}<br>"
                     + ("%{x|%Y-%m-%d %H:%M:%S.%L} " + zone_label if dated else "%{x}")
@@ -83,7 +101,11 @@ class Line(SeriesChart):
         if self.y_range is not None:
             figure.update_yaxes(range=self.y_range)
         if self.integer_y:
-            figure.update_yaxes(tickmode="linear", tick0=0, dtick=1, tickformat="d")
+            if self.y_range is not None:
+                low, high = self.y_range
+            figure.update_yaxes(
+                tickmode="linear", tick0=0, dtick=_integer_step(abs(high - low)), tickformat="d"
+            )
         return figure
 
     def as_matplotlib(self, frame: pd.DataFrame, *, timezone: Timezone = UTC) -> Figure:

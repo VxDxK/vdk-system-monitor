@@ -9,11 +9,14 @@ spans the full grid width. `Layout.TABLE` keeps sections expanded;
 reports embed PNG; separate static charts support PNG, JPEG, SVG and PDF.
 
 Charts fit their containers without nested scrollbars or axis range sliders.
-Interactive legends wrap below plots and have keyboard-accessible visibility
-buttons. Opening a section or changing container size schedules a Plotly resize;
-existing figures retain their zoom and visibility. Only wide **data tables**
-scroll horizontally. The report itself scrolls vertically. Source details retain
-full paths, raw entity identities, schema, target and completeness information.
+Interactive legends wrap below plots. Click a legend entry to hide or show its
+series, or focus it and press Enter or Space. Double-click to show only that
+series. Double-click another entry to switch to it, or double-click the isolated
+entry again to show all series. These controls affect only the current chart.
+Opening a section or changing container size preserves zoom and visibility.
+Only wide **data tables** scroll horizontally. The report itself scrolls
+vertically. Source details retain full paths, raw entity identities, schema,
+target and completeness information.
 Warnings appear outside chart grids. Empty datasets have an explicit empty state.
 
 ## Controller UTC timelines
@@ -78,9 +81,13 @@ Entity-bearing processors add `entity_label` to datasets and plain CSV files.
 Original identity and measurement columns remain available. CPU-frequency paths
 become `cpu0`, `cpu1`, etc.; thermal zones include captured sensor names when
 available; batteries use their supply name; process/thread names include PID/TID;
-sockets show endpoints rather than serialized identity arrays. Duplicate short
-names gain distinguishing suffixes. Grouping uses raw identities, so duplicate
-names never combine distinct series. Full grouping identities also appear in
+sockets show endpoints. Charts order numbered entities naturally (for example,
+`cpu2` precedes `cpu10`) and retain the declared metric order within each entity.
+Path labels gain distinguishing suffixes only when multiple paths share a name
+after chart filters run. The core and package throttle charts can therefore both
+use `cpu0`. Separate observation epochs of the same entity get epoch suffixes
+when shown together. Grouping uses raw identities, so duplicate names never
+combine distinct series. Full grouping identities also appear in
 line-chart hover text and source details.
 
 CPU-frequency charts display GHz. Meminfo, smaps and process/thread RSS charts
@@ -102,9 +109,11 @@ implement the `Chart` protocol. `Table` is an explicit tabular chart description
 it also supports direct Plotly and Matplotlib figures.
 
 `Line.y_scale` multiplies numeric Y values for display (default 1.0).
-`integer_y=True` requests integer ticks and `step=True` holds the previous value
-until the next sample. These options are also available through `lines()` and
-are preserved in CSV chart metadata; scaling does not change the source frame.
+`integer_y=True` requests integer ticks. Plotly chooses a step of 1 for small
+ranges and a larger integer step for wide ranges based on the plotted data or
+explicit axis limits. `step=True` holds the previous value until the next sample.
+These options are also available through `lines()` and are preserved in CSV
+chart metadata. Scaling does not change the source frame.
 
 ## Saved datasets
 
@@ -175,7 +184,7 @@ remain gaps. Rup uses upstream 0.15.1 response accounting.
 | rup | RTT timeline, distribution and summary table in one section |
 | top | CPU timeline and distributions for consumers whose mean exceeds 5% |
 | wifi_conn_info | Per-station table, signal, duration, TX counters, byte/packet totals, bitrate, bandwidth; typed TX/RX MCS/NSS/GI/DCM |
-| fio | Results table and benchmark charts |
+| fio | Results table, summary bars and optional per-job or per-group time series |
 | time | Timing table and chart |
 | disk_io | Per-disk byte and operation rates |
 | swap | Total/used bytes and usage percentage |
@@ -226,3 +235,44 @@ Inspect 1440px, 1024px and
 controls, and offline loading. Content tests and JavaScript syntax checks do not
 establish browser behavior. Real Wi-Fi/battery/netlink behavior requires suitable
 targets independently of chart acceptance.
+
+## Fio time series
+
+`Fio(args=..., interval=1000)` requests one-second windows. The default
+`interval=None` collects only the final JSON. Both modes produce a results table
+and three summary bar charts. With `interval` set, fio's reporting
+mode determines the sections. The default adds one section per job instance
+including numbered clones from `numjobs`. With `group_reporting=1`, each
+reporting group gets one section with its ID and member count. Both `new_group`
+and `stonewall` establish group boundaries. Each section contains
+throughput (MiB/s), IOPS and completion latency (ms) for the recorded read,
+write and trim directions. Plotly shows p99 initially. Use the legend for p50
+and p95. Static plots show all three histogram estimates.
+
+Use a Linux fio with alternate monotonic epochs and full-resolution 1856-bin
+completion histograms (tested with fio 3.43). Leave log prefixes, per-job
+logging, clock and window options to vsm. CLI conflicts are checked before launch and reported job-file options are checked
+at finalization. The action retains combined JSON and normal output in
+`fio_raw.log`, extracts the JSON summary into `data.log` and records names,
+group IDs and member counts in `fio_groups.json`. Consecutive thread numbers
+in summary order identify each group's files. Inconsistent membership or
+missing files in a complete capture cause an error. Each thread produces
+`fio_bw.N.log`, `fio_iops.N.log` and `fio_clat_hist.N.log`, numbered from 1.
+Keep the raw files together for processing. CSV exports retain the processed
+data and chart descriptions in the usual CSV and JSON sidecar pairs.
+
+Individual jobs retain their recorded window timestamps. For multi-job groups,
+vsm assigns samples to the nearest interval boundary relative to the common
+clock origin (ties round forward). For each read, write or trim direction,
+it sums the nearest rate per member for bandwidth and IOPS. It adds all
+completion histogram counts in that window before calculating percentiles.
+Only members that supplied a sample contribute. Shifted samples produce an
+approximation warning. Windows without observations remain gaps.
+
+The `time` column is seconds from a common target clock sample before launch.
+Calibrated charts
+use controller time, including job start delays. The `metric` column selects
+the applicable values in each row. Empty windows have no estimated percentiles.
+Gaps longer than 1.5 windows break a series. Short jobs may end before fio
+emits a window. An interrupted capture retains available logs, and partial
+processing still requires valid summary JSON and unambiguous job identities.

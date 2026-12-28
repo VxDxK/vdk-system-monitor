@@ -6,7 +6,7 @@ import argparse
 import sys
 from importlib.metadata import version
 
-from vsm.cli import docs
+from vsm.cli import docs, doctor, skill
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -16,6 +16,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", action="version", version=f"vsm {version('vsm')}")
     commands = parser.add_subparsers(title="commands", dest="command")
     docs.register(commands)
+    doctor.register(commands)
+    skill.register(commands)
     options = parser.parse_args(argv)
     if options.command is None:
         parser.print_help()

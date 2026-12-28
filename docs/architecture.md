@@ -36,7 +36,8 @@ permissions and names `/tmp/vsm-tmp-data-<UTC-date>-<unique-suffix>`. Binaries,
 SSH job controls, and Rup markers use these workspaces. Cleanup uncertainty
 retains recovery files. Native and supplied binary deployment lives in
 `vsm.binary` and uses only the connection protocol. Run supplies a lazy default
-BinaryProvider using the imported checkout’s artifact bundle. Per-tool variants
+BinaryProvider using `VSM_ARTIFACTS` or the imported checkout’s artifact bundle.
+An explicit provider directory takes precedence. Per-tool variants
 are selected by execution requirements independently of transport; see
 [native builds](native-builds.md).
 

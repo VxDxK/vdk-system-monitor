@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+import os
 import struct
 import tempfile
 import unittest
@@ -79,6 +80,7 @@ def write_manifest(root, variants):
 
 class BinaryTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, VSM_ARTIFACTS=""))
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
@@ -294,6 +296,15 @@ class BinaryTests(unittest.IsolatedAsyncioTestCase):
             await BinaryProvider(self.root).resolve(self.connection, "rfpoll")
             async with Run(self.root / "no-native"):
                 pass
+
+    async def test_environment_selected_lazily_and_explicit_provider_wins(self):
+        provider = BinaryProvider()
+        with patch.dict(os.environ, VSM_ARTIFACTS=str(self.root)):
+            await provider.resolve(self.connection, "rfpoll")
+        with patch.dict(os.environ, VSM_ARTIFACTS=str(self.root / "absent")):
+            await BinaryProvider(self.root).resolve(self.connection, "rfpoll")
+            with self.assertRaisesRegex(CapabilityUnavailable, "absent"):
+                await provider.resolve(self.connection, "rfpoll")
 
     async def test_missing_artifacts_and_installed_package(self):
         with (

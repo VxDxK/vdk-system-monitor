@@ -8,12 +8,18 @@ import pandas as pd
 import test_processors as fixtures
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 
+from vsm.chart.bar import Bar
+from vsm.chart.box import Box
 from vsm.chart.line import Line
 from vsm.chart.table import Table
 from vsm.output.charts import Backend, ExportOptions, Layout, export_charts
 from vsm.processing import Dataset, Params, dataset
 from vsm.processor.battery_level import BatteryLevelProcessor
 from vsm.processor.cpu_freq import CpuFreqProcessor
+from vsm.processor.cpu_throttle import CpuThrottleProcessor
+from vsm.processor.cpu_time_in_state import CpuTimeInStateProcessor
+from vsm.processor.filesystem_usage import FilesystemUsageProcessor
+from vsm.processor.gpu_freq import GpuFreqProcessor
 from vsm.processor.net_dev import NetProcessor
 from vsm.processor.net_snmp import NetSnmpProcessor
 from vsm.processor.net_udp import NetUdpProcessor
@@ -49,6 +55,91 @@ class ReportTests(unittest.TestCase):
         csv = pd.read_csv(self.root / "cpu.csv")
         self.assertEqual(csv.path.tolist(), data.frame.path.tolist())
         self.assertEqual(csv.frequency_hz.tolist(), [2e9] * 4)
+
+    def test_throttle_labels_are_local_to_each_chart_and_survive_csv(self):
+        names = [f"cpu{i}" for i in range(12)]
+        data = self.process_files(
+            CpuThrottleProcessor(),
+            [
+                self.fixture.file(
+                    f"/sys/devices/system/cpu/{cpu}/thermal_throttle/{kind}_throttle_count",
+                    str(t * (40 if kind == "core" else 3) * (cpu == "cpu10")),
+                    t * 1_000_000_000,
+                )
+                for t in (0, 1)
+                for cpu in sorted(names)
+                for kind in ("core", "package")
+            ],
+        )
+        path = self.root / "throttle.csv"
+        data.to_csv(path)
+        for source in (data, Dataset.from_csv(path)):
+            for chart, step in zip(source.charts, (5, 1), strict=True):
+                plot = chart.as_plotly(source.frame)
+                self.assertEqual([trace.name for trace in plot.data], names)
+                self.assertEqual(plot.layout.yaxis.dtick, step)
+                self.assertIn("cpu10/thermal_throttle/", plot.data[10].text[0])
+                figure = chart.as_matplotlib(source.frame)
+                self.assertEqual([line.get_label() for line in figure.axes[0].lines], names)
+                figure.clear()
+
+    def test_numbered_path_processors(self):
+        for processor, pattern, prefix in (
+            (CpuFreqProcessor(), "/sys/devices/system/cpu/cpu{}/cpufreq/scaling_cur_freq", "cpu"),
+            (GpuFreqProcessor(), "/sys/class/devfreq/gpu{}/cur_freq", "gpu"),
+            (TemperatureProcessor(), "/sys/class/thermal/thermal_zone{}/temp", "thermal_zone"),
+        ):
+            data = self.process_files(
+                processor, [self.fixture.file(pattern.format(i), "42000") for i in (10, 2)]
+            )
+            self.assertEqual(
+                [trace.name for trace in data.charts[0].as_plotly(data.frame).data],
+                [prefix + "2", prefix + "10"],
+            )
+        snapshot = {f"/cpufreq/policy{i}/stats/time_in_state": "500 2" for i in (10, 2)}
+        log = self.fixture.log(
+            "cpu_time_in_state", text=json.dumps({"before": snapshot, "after": snapshot})
+        )
+        (data,) = CpuTimeInStateProcessor().process(log, params=Params())
+        for chart in data.charts:
+            self.assertEqual(
+                [t.name for t in chart.as_plotly(data.frame).data], ["policy2", "policy10"]
+            )
+
+    def test_path_collisions_keep_the_source_and_custom_label(self):
+        data = self.process_files(
+            FilesystemUsageProcessor(),
+            [
+                {
+                    "type": "filesystem",
+                    "time_ns": 0,
+                    "path": f"/mnt/disk{i}/data",
+                    "total_bytes": 100,
+                    "free_bytes": 30,
+                    "available_bytes": 20,
+                }
+                for i in (10, 2)
+            ],
+        )
+        frame = data.frame.assign(entity_label="Volume")
+        chart = data.charts[0]
+        names = [trace.name for trace in chart.as_plotly(frame).data]
+        self.assertEqual(names[0], "Volume [disk2/data]: total")
+        self.assertEqual(names[4], "Volume [disk10/data]: total")
+
+    def test_numbered_groups_preserve_metric_order_in_both_backends(self):
+        frame = pd.DataFrame(
+            {"time": [0, 0], "interface": ["eth10", "eth2"], "z": [1, 2], "a": [3, 4]}
+        )
+        expected = ["eth2: z", "eth2: a", "eth10: z", "eth10: a"]
+        for kind in (Line, Bar, Box):
+            chart = kind(label="Network", y=("z", "a"), group_by=("interface",))
+            self.assertEqual([t.name for t in chart.as_plotly(frame).data], expected)
+            figure = chart.as_matplotlib(frame)
+            axes = figure.axes[0]
+            labels = axes.get_xticklabels() if kind is Box else axes.get_legend().get_texts()
+            self.assertEqual([label.get_text() for label in labels], expected)
+            figure.clear()
 
     def test_duplicate_labels_never_merge_and_input_is_unchanged(self):
         original = pd.DataFrame(

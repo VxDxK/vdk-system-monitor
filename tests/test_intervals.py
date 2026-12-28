@@ -45,6 +45,7 @@ class IntervalTests(unittest.IsolatedAsyncioTestCase):
                 continue
             kwargs = arguments(implementation)
             expected = {
+                "fio": None,
                 "periodic_launcher": 1000,
                 "ss": 1000,
                 "wifi_conn_info": 500,
@@ -52,7 +53,7 @@ class IntervalTests(unittest.IsolatedAsyncioTestCase):
             }.get(name, 250)
             with self.subTest(action=name):
                 action = implementation(**kwargs)
-                self.assertIs(type(action.interval), int)
+                self.assertIs(type(action.interval), type(expected))
                 self.assertEqual(action.interval, expected)
                 self.assertEqual(implementation(**kwargs, interval=7).interval, 7)
                 for invalid in (
@@ -65,7 +66,7 @@ class IntervalTests(unittest.IsolatedAsyncioTestCase):
                     float("nan"),
                     float("inf"),
                     "100",
-                    None,
+                    *((None,) if expected is not None else ()),
                 ):
                     with (
                         self.subTest(invalid=invalid),

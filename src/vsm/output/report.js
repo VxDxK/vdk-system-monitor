@@ -3,6 +3,55 @@
   const colors = ['#3578b5', '#d66a32', '#3d956b', '#ab62ac', '#b58b25',
                   '#378f99', '#c54c61', '#6874ba', '#777c36', '#8d6650'];
   const plots = new Map();
+  const doubleClickDelay = 300;
+
+  function legendControls(element) {
+    const buttons = new Map();
+    const enabled = index => buttons.get(index).getAttribute('aria-pressed') === 'true';
+    let pending = null;
+
+    function update(index, isolate) {
+      const indices = isolate ? [...buttons.keys()] : [index];
+      const restore = isolate && indices.every(i => enabled(i) === (i === index));
+      const visible = indices.map(i => {
+        const show = isolate ? restore || i === index : !enabled(i);
+        buttons.get(i).setAttribute('aria-pressed', String(show));
+        return show ? true : 'legendonly';
+      });
+      const state = plots.get(element);
+      if (state.drawn) {
+        Plotly.restyle(element, {visible}, indices);
+      } else {
+        indices.forEach((i, j) => { state.figure.data[i].visible = visible[j]; });
+      }
+    }
+
+    return (index, button) => {
+      buttons.set(index, button);
+      button.addEventListener('click', event => {
+        // Delay a pointer toggle so isolation never flashes the intermediate state.
+        if (pending) {
+          const previous = pending;
+          clearTimeout(previous.timer);
+          pending = null;
+          if (event.detail && previous.index === index) {
+            update(index, true);
+            return;
+          }
+          update(previous.index, false);
+        }
+        if (!event.detail) {
+          update(index, false);  // keyboard or assistive activation
+          return;
+        }
+        pending = {index, timer: setTimeout(() => {
+          pending = null;
+          update(index, false);
+        }, doubleClickDelay)};
+      });
+    };
+  }
+
   let queued = false;
 
   function refresh() {
@@ -54,6 +103,7 @@
       // The wrapping legend carries category names without crowding the x axis.
       figure.layout.xaxis.showticklabels = false;
     }
+    const register = legendControls(element);
     figure.data.forEach((trace, index) => {
       const palette = figure.layout.colorway || colors;
       const color = trace.line?.color || trace.marker?.color || palette[index % palette.length];
@@ -70,12 +120,7 @@
       const name = document.createElement('span');
       name.textContent = trace.name || `Series ${index + 1}`;
       button.append(swatch, name);
-      button.addEventListener('click', () => {
-        const enabled = button.getAttribute('aria-pressed') !== 'true';
-        button.setAttribute('aria-pressed', String(enabled));
-        trace.visible = enabled ? true : 'legendonly';
-        if (plots.get(element).drawn) Plotly.restyle(element, {visible: trace.visible}, [index]);
-      });
+      register(index, button);
       legend.append(button);
     });
     plots.set(element, {figure, ready: false, drawn: false});

@@ -29,7 +29,10 @@ def preceding_comments(lines: list[str], line: int) -> str:
 
 @cache
 def source_docs(cls: type) -> SourceDocs:
-    filename = inspect.getsourcefile(cls)
+    try:
+        filename = inspect.getsourcefile(cls)
+    except TypeError, OSError:
+        return SourceDocs("", {})
     if filename is None:
         return SourceDocs("", {})
     source = Path(filename).read_text(encoding="utf-8")
