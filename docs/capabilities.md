@@ -116,7 +116,7 @@ dependent on a suitable executable/profile; ADB/HDC transports are not implement
 
 No one-to-one action/processor relationship is required: settings/discovery have typed
 values, traces/profilers retain raw outputs, and processors can emit several datasets.
-This release supports binary-utils JSONL, Linux text tool outputs, iperf JSON, fio JSON,
+This release supports binary-utils JSONL, Linux text tool outputs, iperf JSON, fio JSON with optional per-job or grouped interval logs,
 and before/after residency snapshots. Rup uses pinned upstream 0.15.1 CLI/wire behavior
 and JSONL v3; other native tools expose vsm-specific contracts.
 

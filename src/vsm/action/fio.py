@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
@@ -23,20 +24,20 @@ from vsm.action.capture import Capture
 from vsm.action.command_collector import CommandCollector
 from vsm.clock import TimeOrigin
 from vsm.models import Exec, FileOutput, LogRef, Schema, TargetPath
-from vsm.util.fio import LOG_NAME, check_files, check_options, log_options
+from vsm.util.fio import LOG_NAME, check_files, check_options, groups_for, log_options
 from vsm.util.records import TextRecord
 
 
 @dataclass(frozen=True, kw_only=True)
 class Fio(CommandCollector):
-    """Run fio and retain its JSON summary and optional per-job time series.
+    """Run fio and retain its JSON summary and optional job or group time series.
 
-    With interval enabled, omit group_reporting and let vsm manage bandwidth,
+    With interval enabled, group_reporting combines jobs by group. vsm manages bandwidth,
     IOPS and completion histogram logs. Requires fio with alternate clock epochs.
     """
 
     args: tuple[str, ...] = ()
-    #: Per-job bandwidth, IOPS and latency histogram window in ms. None collects only JSON.
+    #: Job or group bandwidth, IOPS and latency histogram window in ms. None collects only JSON.
     interval: int | None = None
     executable_name: ClassVar[str] = "fio"
     schema_name: ClassVar[str] = "fio"
@@ -95,11 +96,13 @@ class Fio(CommandCollector):
             )
         # fio processes --name immediately, so JSON and logging options must precede jobs.
         flags = tuple(f"--{key}={value}" for key, value in options.items())
-        command = Exec(argv=(str(binary), "--output-format=json", *flags, *self.args))
+        output_format = "json,normal" if directory is not None else "json"
+        stdout = ctx.output_path("fio_raw.log") if directory is not None else output
+        command = Exec(argv=(str(binary), f"--output-format={output_format}", *flags, *self.args))
         c: Capture[TextRecord] = Capture()
         stopping = asyncio.Event()
         async with ctx.connection.launch(
-            command, stdout=FileOutput(output), stderr=FileOutput(errors)
+            command, stdout=FileOutput(stdout), stderr=FileOutput(errors)
         ) as proc:
             c.attach(proc)
             wait = asyncio.create_task(proc.wait(check=False))
@@ -131,7 +134,7 @@ class Fio(CommandCollector):
                     )
 
             try:
-                await await_ready(output_ready(output), wait, allow_exit=True)
+                await await_ready(output_ready(stdout), wait, allow_exit=True)
                 ctx.supervise(watch_exit(wait, stopping, allow_exit=True))
                 yield c
             finally:
@@ -145,9 +148,31 @@ async def _collect_logs(
     for path in await ctx.connection.glob(str(directory / "fio_*.log")):
         if path.parent == directory and LOG_NAME.fullmatch(path.name):
             await ctx.connection.pull(path, ctx.output_path(path.name))
-    if complete:
-        result = json.loads(output.read_text())
-        check_options(result.get("global options", {}), options)
-        for job in result["jobs"]:
-            check_options(job.get("job options", {}), options)
-        check_files(output.parent, len(result["jobs"]))
+    try:
+        _split_report(output, options, complete)
+    except ValueError, KeyError, FileNotFoundError:
+        # A stopped process may leave only a prefix of either report.
+        if complete:
+            raise
+
+
+_HEADER = re.compile(r"^(.+): \(groupid=(\d+), jobs=(\d+)\): err=", re.MULTILINE)
+
+
+def _split_report(output: Path, options: dict[str, str], complete: bool) -> None:
+    raw = output.with_name("fio_raw.log").read_text()
+    start = re.search(r'^\{\s*"', raw, re.MULTILINE)
+    if start is None:
+        raise ValueError("missing fio JSON summary in fio_raw.log")
+    result, end = json.JSONDecoder().raw_decode(raw, start.start())
+    output.write_text(raw[start.start() : end] + "\n")
+    check_options(result.get("global options", {}), options)
+    for job in result["jobs"]:
+        check_options(job.get("job options", {}), options)
+    records = [
+        {"jobname": name, "groupid": int(group_id), "jobs": int(count)}
+        for name, group_id, count in _HEADER.findall(raw, end)
+    ]
+    groups = groups_for(result, records)
+    output.with_name("fio_groups.json").write_text(json.dumps(records, indent=2) + "\n")
+    check_files(output.parent, sum(group.count for group in groups), complete=complete)

@@ -174,6 +174,7 @@ class SSHCollectorTests(unittest.IsolatedAsyncioTestCase):
             action = Fio(
                 args=(
                     "--ioengine=null",
+                    "--group_reporting",
                     "--size=1m",
                     "--time_based",
                     "--runtime=1",
@@ -186,11 +187,10 @@ class SSHCollectorTests(unittest.IsolatedAsyncioTestCase):
             )
             async with action.open(ctx) as capture:
                 await capture.wait()
-            summary, read, trim = FioProcessor().process(capture.log, params=Params())
-            self.assertEqual(summary.frame.job.nunique(), 2)
-            self.assertEqual(set(read.frame.operation), {"read"})
-            self.assertEqual(set(trim.frame.operation), {"trim"})
-            self.assertTrue(trim.frame.p99_ms.notna().any())
+            summary, group = FioProcessor().process(capture.log, params=Params())
+            self.assertEqual(summary.frame.member_count.unique().tolist(), [2])
+            self.assertEqual(set(group.frame.operation), {"read", "trim"})
+            self.assertTrue(group.frame.p99_ms.notna().any())
 
     async def test_graceful_collector_shutdown_then_processing(self):
         manifest = ROOT / "artifacts/manifest.json"

@@ -184,7 +184,7 @@ remain gaps. Rup uses upstream 0.15.1 response accounting.
 | rup | RTT timeline, distribution and summary table in one section |
 | top | CPU timeline and distributions for consumers whose mean exceeds 5% |
 | wifi_conn_info | Per-station table, signal, duration, TX counters, byte/packet totals, bitrate, bandwidth; typed TX/RX MCS/NSS/GI/DCM |
-| fio | Results table, summary bars and optional per-job time series |
+| fio | Results table, summary bars and optional per-job or per-group time series |
 | time | Timing table and chart |
 | disk_io | Per-disk byte and operation rates |
 | swap | Total/used bytes and usage percentage |
@@ -240,23 +240,37 @@ targets independently of chart acceptance.
 
 `Fio(args=..., interval=1000)` requests one-second windows. The default
 `interval=None` collects only the final JSON. Both modes produce a results table
-and three summary bar charts. Interval mode adds one section per job instance
-in JSON order, including numbered clones from `numjobs`. Each section contains
+and three summary bar charts. With `interval` set, fio's reporting
+mode determines the sections. The default adds one section per job instance
+including numbered clones from `numjobs`. With `group_reporting=1`, each
+reporting group gets one section with its ID and member count. Both `new_group`
+and `stonewall` establish group boundaries. Each section contains
 throughput (MiB/s), IOPS and completion latency (ms) for the recorded read,
 write and trim directions. Plotly shows p99 initially. Use the legend for p50
 and p95. Static plots show all three histogram estimates.
 
 Use a Linux fio with alternate monotonic epochs and full-resolution 1856-bin
-completion histograms (tested with fio 3.43). Disable `group_reporting` and
-leave log prefixes, per-job logging, clock and window options to vsm. CLI
-conflicts are checked before launch and reported job-file options are checked
-at finalization. Each job requires three log files alongside `data.log`:
+completion histograms (tested with fio 3.43). Leave log prefixes, per-job
+logging, clock and window options to vsm. CLI conflicts are checked before launch and reported job-file options are checked
+at finalization. The action retains combined JSON and normal output in
+`fio_raw.log`, extracts the JSON summary into `data.log` and records names,
+group IDs and member counts in `fio_groups.json`. Consecutive thread numbers
+in summary order identify each group's files. Inconsistent membership or
+missing files in a complete capture cause an error. Each thread produces
 `fio_bw.N.log`, `fio_iops.N.log` and `fio_clat_hist.N.log`, numbered from 1.
 Keep the raw files together for processing. CSV exports retain the processed
 data and chart descriptions in the usual CSV and JSON sidecar pairs.
 
-Each metric uses its own recorded window timestamps. The `time` column is
-seconds from a common target clock sample before launch. Calibrated charts
+Individual jobs retain their recorded window timestamps. For multi-job groups,
+vsm assigns samples to the nearest interval boundary relative to the common
+clock origin (ties round forward). For each read, write or trim direction,
+it sums the nearest rate per member for bandwidth and IOPS. It adds all
+completion histogram counts in that window before calculating percentiles.
+Only members that supplied a sample contribute. Shifted samples produce an
+approximation warning. Windows without observations remain gaps.
+
+The `time` column is seconds from a common target clock sample before launch.
+Calibrated charts
 use controller time, including job start delays. The `metric` column selects
 the applicable values in each row. Empty windows have no estimated percentiles.
 Gaps longer than 1.5 windows break a series. Short jobs may end before fio

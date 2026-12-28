@@ -170,8 +170,9 @@ task = run.spawn(host.do(benchmark))
 log = await task
 ```
 
-For per-job time series, set a positive window in milliseconds. Use a target
-job file with separate job reporting and leave fio's interval log options to vsm.
+For time series, set a positive window in milliseconds. Use `group_reporting=1`
+in the target job file for one section per reporting group or omit it for
+one section per job. Leave fio's interval log options to vsm.
 
 ```python
 from vsm.output.charts import export_charts
@@ -184,7 +185,7 @@ export_charts(datasets, run.output / "fio.html")
 ```
 
 The first dataset contains the final summary. Each following dataset contains
-one job's throughput, IOPS and completion latency over time. See the
+throughput, IOPS and completion latency over time for one job or group. See the
 [fio report details](docs/chart-reports.md#fio-time-series).
 
 Examples:
